@@ -15,19 +15,23 @@
         android:clipToPadding="false"
         android:paddingHorizontal="@dimen/list_horizontal_padding"
         android:paddingVertical="@dimen/list_vertical_padding"
+        android:scrollbars="vertical"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintWidth_max="1200dp" />
 
     <TextView
         android:id="@+id/emptyView"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
         android:fontFamily="@font/spacemono_regular"
         android:gravity="center"
         android:paddingHorizontal="@dimen/list_horizontal_padding"
         android:text="@string/no_data_available"
+        android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="@dimen/empty_text_size"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
@@ -35,11 +39,12 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <ProgressBar
+    <com.google.android.material.progressindicator.CircularProgressIndicator
         android:id="@+id/loadingSpinner"
-        style="?android:attr/progressBarStyleLarge"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:contentDescription="@string/loading_arrivals"
+        android:indeterminate="true"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"

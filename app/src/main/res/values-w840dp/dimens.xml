@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="list_horizontal_padding">48dp</dimen>
+    <dimen name="list_vertical_padding">20dp</dimen>
+    <dimen name="empty_text_size">48sp</dimen>
+
+    <dimen name="card_corner_radius">24dp</dimen>
+    <dimen name="card_vertical_margin">10dp</dimen>
+    <dimen name="item_min_height">152dp</dimen>
+    <dimen name="item_padding">20dp</dimen>
+    <dimen name="item_content_spacing">20dp</dimen>
+
+    <dimen name="route_badge_corner_radius">16dp</dimen>
+    <dimen name="route_badge_min_width">160dp</dimen>
+    <dimen name="route_badge_padding_horizontal">56dp</dimen>
+    <dimen name="route_badge_padding_vertical">28dp</dimen>
+    <dimen name="route_text_size">48sp</dimen>
+
+    <dimen name="station_text_size">32sp</dimen>
+    <dimen name="destination_text_size">24sp</dimen>
+    <dimen name="time_text_size">52sp</dimen>
+    <dimen name="live_icon_size">52dp</dimen>
+</resources>
