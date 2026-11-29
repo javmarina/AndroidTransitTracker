@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">AndroidTransitTracker</string>
+    <string name="status_departed">Ha salido</string>
+    <string name="no_data_available">No hay datos disponibles</string>
+    <string name="error_loading">Error al cargar %1$s</string>
+    <string name="time_hours_minutes">%1$dh %2$dmin</string>
+    <string name="time_minutes">%1$dmin</string>
+    <string name="description_live">En tiempo real</string>
+    <string name="direction_station">→ %1$s</string>
+</resources>

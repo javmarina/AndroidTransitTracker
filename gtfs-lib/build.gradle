@@ -1,0 +1,72 @@
+plugins {
+    id 'java'
+    id 'java-library'
+}
+
+group = 'com.conveyal'
+version = '7.0.2'
+description = 'A library to load and index GTFS feeds of arbitrary size using disk-backed storage'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
+}
+
+dependencies {
+    // CSV parser
+    implementation 'net.sourceforge.javacsv:javacsv:2.0'
+
+    implementation 'com.google.guava:guava:32.0.0-jre'
+
+    // Disk-backed storage
+    api 'org.mapdb:mapdb:1.0.8'
+
+    // Logging API
+    implementation 'org.slf4j:slf4j-api:1.7.10'
+    // Runtime logging implementation
+    runtimeOnly 'org.slf4j:slf4j-simple:1.7.25'
+
+    implementation 'commons-io:commons-io:2.7'
+
+    // Primitive collections (required by MapDB)
+    implementation 'net.sf.trove4j:trove4j:3.0.3'
+}
+
+// Configure Java compilation to use UTF-8 (equivalent to project.build.sourceEncoding)
+tasks.withType(JavaCompile) {
+    options.encoding = 'UTF-8'
+}
+
+// Javadoc configuration
+javadoc {
+    if(JavaVersion.current().isJava8Compatible()) {
+        options.addStringOption('Xdoclint:none', '-quiet')
+    }
+}
+
+// Equivalent to maven-source-plugin
+java {
+    withSourcesJar()
+    withJavadocJar()
+}
+
+// Equivalent to maven-shade-plugin
+// Note: You typically need the 'com.github.johnrengelman.shadow' plugin for shading in Gradle.
+// If you add: id 'com.github.johnrengelman.shadow' version '8.1.1' to plugins block:
+/*
+import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
+
+tasks.register('shadedJar', ShadowJar) {
+    archiveClassifier.set('shaded')
+    from sourceSets.main.output
+    configurations = [project.configurations.runtimeClasspath]
+    manifest {
+        attributes 'Main-Class': 'com.conveyal.gtfs.GTFSMain'
+    }
+    // Filter out signature files
+    exclude 'META-INF/*.SF'
+    exclude 'META-INF/*.DSA'
+    exclude 'META-INF/*.RSA'
+}
+*/
+
