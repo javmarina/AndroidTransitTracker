@@ -2,19 +2,14 @@ package com.javmarina.androidtransittracker.adapter;
 
 import android.content.Context;
 import android.content.res.Resources;
-import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
-import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
-import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.core.graphics.ColorUtils;
 import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
@@ -22,6 +17,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.javmarina.androidtransittracker.R;
 import com.javmarina.androidtransittracker.model.ArrivalInfo;
+import com.javmarina.androidtransittracker.util.RouteColorUtils;
 
 import java.time.Instant;
 import java.util.List;
@@ -29,11 +25,6 @@ import java.util.List;
 public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdapter.ViewHolder> {
 
     private static final Object PAYLOAD_TIME_UPDATE = new Object();
-    private static final double MIN_LARGE_TEXT_CONTRAST = 3.0;
-    @ColorInt
-    private static final int DEFAULT_ROUTE_BACKGROUND_COLOR = 0xFF424242;
-    @ColorInt
-    private static final int DEFAULT_ROUTE_TEXT_COLOR = Color.WHITE;
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
         private final TextView routeTextView;
@@ -144,9 +135,15 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
 
         viewHolder.getLiveImageView().setVisibility(arrivalInfo.isLive() ? View.VISIBLE : View.GONE);
 
-        final int bgColor = parseRouteColor(arrivalInfo.getRoute().getColor(), DEFAULT_ROUTE_BACKGROUND_COLOR);
-        final int rawTextColor = parseRouteColor(arrivalInfo.getRoute().getTextColor(), DEFAULT_ROUTE_TEXT_COLOR);
-        final int accessibleTextColor = ensureAccessibleTextColor(rawTextColor, bgColor);
+        final int bgColor = RouteColorUtils.parseColor(
+                arrivalInfo.getRoute().getColor(),
+                RouteColorUtils.DEFAULT_ROUTE_BACKGROUND_COLOR
+        );
+        final int rawTextColor = RouteColorUtils.parseColor(
+                arrivalInfo.getRoute().getTextColor(),
+                RouteColorUtils.DEFAULT_ROUTE_TEXT_COLOR
+        );
+        final int accessibleTextColor = RouteColorUtils.ensureAccessibleTextColor(rawTextColor, bgColor);
 
         viewHolder.getRouteBadgeBackground().setColor(bgColor);
         viewHolder.getRouteTextView().setTextColor(accessibleTextColor);
@@ -207,30 +204,5 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
 
         viewHolder.getTimeTextView().setText(rightText);
         viewHolder.itemView.setContentDescription(spokenDescription);
-    }
-
-    @ColorInt
-    private static int parseRouteColor(@Nullable final String hexColor, @ColorInt final int fallbackColor) {
-        if (TextUtils.isEmpty(hexColor)) {
-            return fallbackColor;
-        }
-        try {
-            final String normalized = hexColor.startsWith("#") ? hexColor : '#' + hexColor;
-            return Color.parseColor(normalized);
-        } catch (final IllegalArgumentException e) {
-            return fallbackColor;
-        }
-    }
-
-    @ColorInt
-    private static int ensureAccessibleTextColor(@ColorInt final int preferredTextColor, @ColorInt final int backgroundColor) {
-        final int opaqueBg = ColorUtils.setAlphaComponent(backgroundColor, 255);
-        final int opaquePreferred = ColorUtils.setAlphaComponent(preferredTextColor, 255);
-        if (ColorUtils.calculateContrast(opaquePreferred, opaqueBg) >= MIN_LARGE_TEXT_CONTRAST) {
-            return opaquePreferred;
-        }
-        final double contrastWithWhite = ColorUtils.calculateContrast(Color.WHITE, opaqueBg);
-        final double contrastWithBlack = ColorUtils.calculateContrast(Color.BLACK, opaqueBg);
-        return contrastWithWhite >= contrastWithBlack ? Color.WHITE : Color.BLACK;
     }
 }

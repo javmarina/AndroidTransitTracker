@@ -84,6 +84,14 @@ class RealBarcelonaFeedsTest {
             assertTrue("Expected static FGC S1 arrivals at RB2 -> PC2", staticArrivals.isNotEmpty())
             assertFalse(staticArrivals[0].isLive)
 
+            // Verify picker lookups: getStopsForRoute collapses child platforms to parent station
+            val s1Stops = feed.getStopsForRoute("S1")
+            assertTrue("Expected S1 to serve multiple stations", s1Stops.size > 5)
+            val rubi = s1Stops.firstOrNull { it.stopId == "RB" }
+            assertNotNull("Expected parent station RB in S1 stops", rubi)
+            val s1Directions = feed.getDirections(rubi!!.stopId, "S1")
+            assertTrue("Expected directions from Rubí on S1", s1Directions.isNotEmpty())
+
             // Simulate an FGC GTFS-RT TripUpdate whose trip_id is not in the static zip and omits route_id
             val rtArrivalEpoch = now + 240
             val rtMsg = GtfsRealtime.FeedMessage.newBuilder()

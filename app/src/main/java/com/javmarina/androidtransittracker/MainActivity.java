@@ -20,10 +20,14 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
 import com.google.android.material.snackbar.Snackbar;
 import com.javmarina.androidtransittracker.adapter.ArrivalInfoAdapter;
 import com.javmarina.androidtransittracker.model.ArrivalInfo;
+import com.javmarina.androidtransittracker.ui.AddStationBottomSheet;
+import com.javmarina.androidtransittracker.ui.StationManagerBottomSheet;
 
 import java.util.List;
 
@@ -33,8 +37,11 @@ public class MainActivity extends AppCompatActivity {
 
     private View mRootView;
     private RecyclerView mRecyclerView;
+    private View mEmptyStateContainer;
     private TextView mEmptyView;
+    private MaterialButton mAddStationEmptyButton;
     private CircularProgressIndicator mLoadingSpinner;
+    private FloatingActionButton mManageStationsFab;
     private ArrivalInfoAdapter mAdapter;
     private TransitViewModel mViewModel;
 
@@ -68,18 +75,26 @@ public class MainActivity extends AppCompatActivity {
         updateSystemBarsVisibility(isInMultiWindowMode());
 
         mRecyclerView = findViewById(R.id.recyclerView);
+        mEmptyStateContainer = findViewById(R.id.emptyStateContainer);
         mEmptyView = findViewById(R.id.emptyView);
+        mAddStationEmptyButton = findViewById(R.id.addStationEmptyButton);
         mLoadingSpinner = findViewById(R.id.loadingSpinner);
-        mRecyclerView.setLayoutManager(new LinearLayoutManager(this));
+        mManageStationsFab = findViewById(R.id.manageStationsFab);
 
+        mRecyclerView.setLayoutManager(new LinearLayoutManager(this));
         mAdapter = new ArrivalInfoAdapter();
         mRecyclerView.setAdapter(mAdapter);
+
+        mAddStationEmptyButton.setOnClickListener(v -> showAddStationSheet());
+        mManageStationsFab.setOnClickListener(v -> showStationManagerSheet());
 
         mViewModel = new ViewModelProvider(this).get(TransitViewModel.class);
         mViewModel.getUiState().observe(this, this::renderUiState);
         mViewModel.getErrorMessage().observe(this, errorMessage -> {
             if (errorMessage != null) {
-                Snackbar.make(mRootView, errorMessage, Snackbar.LENGTH_LONG).show();
+                Snackbar.make(mRootView, errorMessage, Snackbar.LENGTH_LONG)
+                        .setAnchorView(mManageStationsFab)
+                        .show();
                 mViewModel.clearErrorMessage();
             }
         });
@@ -123,6 +138,24 @@ public class MainActivity extends AppCompatActivity {
         updateSystemBarsVisibility(isInMultiWindowMode);
     }
 
+    private void showStationManagerSheet() {
+        if (getSupportFragmentManager().findFragmentByTag(StationManagerBottomSheet.TAG) == null) {
+            new StationManagerBottomSheet().show(
+                    getSupportFragmentManager(),
+                    StationManagerBottomSheet.TAG
+            );
+        }
+    }
+
+    private void showAddStationSheet() {
+        if (getSupportFragmentManager().findFragmentByTag(AddStationBottomSheet.TAG) == null) {
+            new AddStationBottomSheet().show(
+                    getSupportFragmentManager(),
+                    AddStationBottomSheet.TAG
+            );
+        }
+    }
+
     private void updateSystemBarsVisibility(final boolean inMultiWindow) {
         final WindowInsetsControllerCompat controller =
                 WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
@@ -141,16 +174,23 @@ public class MainActivity extends AppCompatActivity {
         mAdapter.submitList(arrivals, mAdapter::refreshRemainingTimes);
         if (arrivals.isEmpty()) {
             mRecyclerView.setVisibility(View.GONE);
-            if (state.isLoading()) {
+            if (!state.hasFilters()) {
+                mLoadingSpinner.setVisibility(View.GONE);
+                mEmptyStateContainer.setVisibility(View.VISIBLE);
+                mEmptyView.setText(R.string.no_stations_configured);
+                mAddStationEmptyButton.setVisibility(View.VISIBLE);
+            } else if (state.isLoading()) {
                 mLoadingSpinner.setVisibility(View.VISIBLE);
-                mEmptyView.setVisibility(View.GONE);
+                mEmptyStateContainer.setVisibility(View.GONE);
             } else {
                 mLoadingSpinner.setVisibility(View.GONE);
-                mEmptyView.setVisibility(View.VISIBLE);
+                mEmptyStateContainer.setVisibility(View.VISIBLE);
+                mEmptyView.setText(R.string.no_data_available);
+                mAddStationEmptyButton.setVisibility(View.GONE);
             }
         } else {
             mLoadingSpinner.setVisibility(View.GONE);
-            mEmptyView.setVisibility(View.GONE);
+            mEmptyStateContainer.setVisibility(View.GONE);
             mRecyclerView.setVisibility(View.VISIBLE);
         }
     }

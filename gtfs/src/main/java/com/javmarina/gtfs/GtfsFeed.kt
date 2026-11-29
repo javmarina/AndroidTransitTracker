@@ -56,6 +56,8 @@ class GtfsFeed internal constructor(
 
     fun getAllStops(): List<Stop> = staticEngine.getAllStops()
 
+    fun getStopsForRoute(routeId: String): List<Stop> = staticEngine.getStopsForRoute(routeId)
+
     @JvmOverloads
     fun getDirections(stopId: String, routeId: String? = null): List<DirectionOption> =
         staticEngine.getDirections(stopId, routeId)

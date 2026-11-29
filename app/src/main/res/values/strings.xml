@@ -2,12 +2,33 @@
     <string name="app_name">AndroidTransitTracker</string>
     <string name="status_departed">Has departed</string>
     <string name="no_data_available">No data available</string>
+    <string name="no_stations_configured">No stations selected</string>
     <string name="loading_arrivals">Loading transit arrivals</string>
     <string name="error_loading">Error loading %1$s</string>
     <string name="time_hours_minutes">%1$dh %2$dmin</string>
     <string name="time_minutes">%1$dmin</string>
     <string name="description_live">Live update</string>
     <string name="direction_station">→ %1$s</string>
+
+    <string name="manage_stations">Manage stations</string>
+    <string name="tracked_stations_title">Tracked stations</string>
+    <string name="add_station">Add station</string>
+    <string name="add_action">Add</string>
+    <string name="remove_station">Remove %1$s at %2$s</string>
+    <string name="station_removed">Removed %1$s · %2$s</string>
+    <string name="station_added">Added %1$s · %2$s</string>
+    <string name="station_already_added">Already tracked</string>
+    <string name="undo">Undo</string>
+    <string name="step_back">Previous step</string>
+    <string name="select_line_title">Select line</string>
+    <string name="select_station_title">Select station</string>
+    <string name="select_direction_title">Select direction</string>
+    <string name="search_lines_hint">Search lines</string>
+    <string name="search_stations_hint">Search stations</string>
+    <string name="no_matching_items">No matching results</string>
+    <string name="filter_subtitle">%1$s · → %2$s</string>
+    <string name="selection_summary_line">%1$s · %2$s</string>
+    <string name="selection_summary_station">%1$s · %2$s · %3$s</string>
 
     <plurals name="a11y_hours">
         <item quantity="one">%1$d hour</item>

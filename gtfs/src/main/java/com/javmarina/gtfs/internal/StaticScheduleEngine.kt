@@ -129,6 +129,38 @@ internal class StaticScheduleEngine(
     }
 
     /**
+     * Lists distinct stops served by [routeId], collapsing platform child stops to their parent
+     * station when a parent station row exists in `stops`.
+     */
+    fun getStopsForRoute(routeId: String): List<Stop> {
+        val routePk = getRoutePk(routeId) ?: return emptyList()
+        val sql = """
+            SELECT DISTINCT
+                COALESCE(p.stop_id, s.stop_id) AS stop_id,
+                COALESCE(p.stop_code, s.stop_code) AS stop_code,
+                COALESCE(p.stop_name, s.stop_name) AS stop_name,
+                COALESCE(p.stop_lat, s.stop_lat) AS stop_lat,
+                COALESCE(p.stop_lon, s.stop_lon) AS stop_lon,
+                COALESCE(p.location_type, s.location_type) AS location_type,
+                COALESCE(p.parent_station, s.parent_station) AS parent_station,
+                COALESCE(p.platform_code, s.platform_code) AS platform_code
+            FROM trips t
+            INNER JOIN stop_times st ON st.trip_pk = t.pk
+            INNER JOIN stops s ON s.pk = st.stop_pk
+            LEFT JOIN stops p ON p.stop_id = s.parent_station
+            WHERE t.route_pk = ?
+            ORDER BY stop_name COLLATE NOCASE, stop_id
+        """.trimIndent()
+        val result = ArrayList<Stop>()
+        db.rawQuery(sql, arrayOf(routePk.toString())).use { c ->
+            while (c.moveToNext()) {
+                result.add(readStop(c, 0))
+            }
+        }
+        return result
+    }
+
+    /**
      * Expands a stop_id to its own primary key plus all child stops whose `parent_station = stopId`.
      */
     fun expandStopPks(stopId: String): List<Int> {
