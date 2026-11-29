@@ -1,0 +1,68 @@
+package com.javmarina.gtfs
+
+import com.google.transit.realtime.GtfsRealtime
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Pluggable HTTP transport for downloading GTFS-Realtime protobuf feeds.
+ */
+fun interface RealtimeFetcher {
+    @Throws(IOException::class)
+    fun fetch(url: String): ByteArray
+}
+
+/**
+ * Zero-dependency [RealtimeFetcher] backed by [HttpURLConnection].
+ */
+class DefaultRealtimeFetcher @JvmOverloads constructor(
+    private val connectTimeoutMs: Int = DEFAULT_TIMEOUT_MS,
+    private val readTimeoutMs: Int = DEFAULT_TIMEOUT_MS
+) : RealtimeFetcher {
+
+    @Throws(IOException::class)
+    override fun fetch(url: String): ByteArray {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = connectTimeoutMs
+            readTimeout = readTimeoutMs
+            instanceFollowRedirects = true
+        }
+        try {
+            val status = connection.responseCode
+            if (status !in 200..299) {
+                throw IOException("HTTP $status fetching GTFS-RT feed from $url")
+            }
+            return connection.inputStream.use { it.readBytes() }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    companion object {
+        const val DEFAULT_TIMEOUT_MS = 10_000
+    }
+}
+
+/**
+ * A parsed GTFS-Realtime protobuf snapshot that can be reused across multiple queries
+ * in the same refresh cycle without re-downloading the feed.
+ */
+class RealtimeSnapshot internal constructor(
+    val feedMessage: GtfsRealtime.FeedMessage,
+    val fetchedAtEpochSeconds: Long
+) {
+    companion object {
+        @JvmStatic
+        @JvmOverloads
+        @Throws(IOException::class)
+        fun fromBytes(
+            bytes: ByteArray,
+            fetchedAtEpochSeconds: Long = System.currentTimeMillis() / 1000L
+        ): RealtimeSnapshot {
+            val message = GtfsRealtime.FeedMessage.parseFrom(bytes)
+            return RealtimeSnapshot(message, fetchedAtEpochSeconds)
+        }
+    }
+}

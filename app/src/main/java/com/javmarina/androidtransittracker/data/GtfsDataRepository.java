@@ -2,57 +2,43 @@ package com.javmarina.androidtransittracker.data;
 
 import android.content.Context;
 
-import com.conveyal.gtfs.GTFSFeed;
+import androidx.annotation.Nullable;
+
 import com.javmarina.androidtransittracker.model.TransitSystem;
+import com.javmarina.gtfs.GtfsFeed;
+import com.javmarina.gtfs.GtfsRepository;
 
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.util.HashMap;
-import java.util.Map;
 
+public final class GtfsDataRepository {
 
-public class GtfsDataRepository {
+    private static volatile GtfsRepository sRepository;
 
-    private static final Map<String, GTFSFeed> gtfsFeedMap = new HashMap<>();
-
-    public static GTFSFeed getGtfsFeed(final Context context, final TransitSystem transitSystem) {
-        if (!gtfsFeedMap.containsKey(transitSystem.getId())) {
-            loadGtfsData(context, transitSystem);
-        }
-        return gtfsFeedMap.get(transitSystem.getId());
+    private GtfsDataRepository() {
     }
 
-    private static void loadGtfsData(final Context context, final TransitSystem transitSystem) {
-        final File gtfsFile = new File(context.getCacheDir(), transitSystem.getPath());
-        if (!gtfsFile.exists()) {
-            copyGtfsFromAssets(context, transitSystem.getPath(), gtfsFile);
+    private static GtfsRepository getRepository(final Context context) {
+        if (sRepository == null) {
+            synchronized (GtfsDataRepository.class) {
+                if (sRepository == null) {
+                    sRepository = new GtfsRepository(context.getApplicationContext());
+                }
+            }
         }
+        return sRepository;
+    }
 
+    @Nullable
+    public static GtfsFeed getGtfsFeed(final Context context, final TransitSystem transitSystem) {
         try {
-            final GTFSFeed feed = GTFSFeed.fromFile(gtfsFile.getAbsolutePath());
-            gtfsFeedMap.put(transitSystem.getId(), feed);
-        } catch (RuntimeException e) {
+            return getRepository(context).openFromAsset(
+                    context.getApplicationContext(),
+                    transitSystem.getId(),
+                    transitSystem.getPath()
+            );
+        } catch (final IOException e) {
             e.printStackTrace();
-        }
-    }
-
-    private static void copyGtfsFromAssets(final Context context, final String fileName, final File gtfsFile) {
-        try (final InputStream in = context.getAssets().open(fileName);
-             final OutputStream out = new FileOutputStream(gtfsFile)) {
-            copyStream(in, out);
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-    }
-
-    private static void copyStream(final InputStream in, final OutputStream out) throws IOException {
-        final byte[] buffer = new byte[1024];
-        int read;
-        while ((read = in.read(buffer)) != -1) {
-            out.write(buffer, 0, read);
+            return null;
         }
     }
 }

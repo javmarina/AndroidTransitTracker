@@ -61,14 +61,14 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
 
     private static final DiffUtil.ItemCallback<ArrivalInfo> DIFF_CALLBACK = new DiffUtil.ItemCallback<ArrivalInfo>() {
         @Override
-        public boolean areItemsTheSame(@NonNull ArrivalInfo oldItem, @NonNull ArrivalInfo newItem) {
-            return oldItem.getRoute().route_id.equals(newItem.getRoute().route_id) &&
-                    oldItem.getStation().stop_id.equals(newItem.getStation().stop_id) &&
-                    oldItem.getDestination().stop_id.equals(newItem.getDestination().stop_id);
+        public boolean areItemsTheSame(@NonNull final ArrivalInfo oldItem, @NonNull final ArrivalInfo newItem) {
+            return oldItem.getRoute().getRouteId().equals(newItem.getRoute().getRouteId()) &&
+                    oldItem.getStation().getStopId().equals(newItem.getStation().getStopId()) &&
+                    oldItem.getDestinationKey().equals(newItem.getDestinationKey());
         }
 
         @Override
-        public boolean areContentsTheSame(@NonNull ArrivalInfo oldItem, @NonNull ArrivalInfo newItem) {
+        public boolean areContentsTheSame(@NonNull final ArrivalInfo oldItem, @NonNull final ArrivalInfo newItem) {
             return oldItem.equals(newItem);
         }
     };
@@ -86,14 +86,16 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
     public void onBindViewHolder(@NonNull final ArrivalInfoAdapter.ViewHolder viewHolder, final int position) {
         final Context context = viewHolder.itemView.getContext();
         final ArrivalInfo arrivalInfo = getItem(position);
-        viewHolder.getRouteTextView().setText(arrivalInfo.getRoute().route_short_name);
-        viewHolder.getStationNameTextView().setText(arrivalInfo.getStation().stop_name);
-        viewHolder.getDestinationTextView().setText(context.getString(R.string.direction_station, arrivalInfo.getDestination().stop_name));
+        viewHolder.getRouteTextView().setText(arrivalInfo.getRoute().getDisplayName());
+        viewHolder.getStationNameTextView().setText(arrivalInfo.getStation().getName());
+        viewHolder.getDestinationTextView().setText(
+                context.getString(R.string.direction_station, arrivalInfo.getDestinationName())
+        );
 
         viewHolder.getLiveImageView().setVisibility(arrivalInfo.isLive() ? View.VISIBLE : View.GONE);
 
-        viewHolder.getRouteTextView().setTextColor(Color.parseColor('#' + arrivalInfo.getRoute().route_text_color));
-        viewHolder.getRouteTextView().setBackgroundColor(Color.parseColor('#' + arrivalInfo.getRoute().route_color));
+        viewHolder.getRouteTextView().setTextColor(Color.parseColor('#' + arrivalInfo.getRoute().getTextColor()));
+        viewHolder.getRouteTextView().setBackgroundColor(Color.parseColor('#' + arrivalInfo.getRoute().getColor()));
 
         final long currentTimeInSeconds = System.currentTimeMillis() / 1000;
         final long remainingTimeInSeconds = arrivalInfo.getArrivalTime() - currentTimeInSeconds;

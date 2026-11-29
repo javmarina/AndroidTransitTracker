@@ -20,19 +20,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven { url = uri("https://jitpack.io") }
-
-        maven {
-            url = uri("https://repo.osgeo.org/repository/release/")
-            content {
-                includeGroup("org.geotools")
-                includeGroup("javax.media")
-            }
-        }
     }
 }
 
 rootProject.name = "AndroidTransitTracker"
 include(":app")
-include(":gtfs-lib")
+include(":gtfs")
  

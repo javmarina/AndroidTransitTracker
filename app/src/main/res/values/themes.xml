@@ -1,15 +1,10 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <!-- Base application theme. -->
     <style name="Base.Theme.AndroidTransitTracker" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+        <!-- Customize your theme here. -->
     </style>
 
     <style name="Theme.AndroidTransitTracker" parent="Base.Theme.AndroidTransitTracker" />
 
-    <style name="Theme.AndroidTransitTracker.Fullscreen" parent="Theme.AndroidTransitTracker">
-        <item name="android:windowFullscreen">true</item>
-        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="o_mr1">shortEdges</item>
-        <item name="android:statusBarColor">@android:color/black</item>
-    </style>
+    <style name="Theme.AndroidTransitTracker.Fullscreen" parent="Theme.AndroidTransitTracker" />
 </resources>
