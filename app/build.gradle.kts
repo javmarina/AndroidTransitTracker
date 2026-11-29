@@ -6,13 +6,15 @@ plugins {
 android {
     namespace = "com.javmarina.androidtransittracker"
     compileSdk {
-        version = release(36)
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {
         applicationId = "com.javmarina.androidtransittracker"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0"
 
@@ -46,8 +48,7 @@ android {
     buildFeatures {
         viewBinding = false
     }
-    buildToolsVersion = "36.1.0"
-    ndkVersion = "29.0.14206865"
+    buildToolsVersion = "37.0.0"
 }
 
 dependencies {
