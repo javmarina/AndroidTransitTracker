@@ -102,14 +102,46 @@
             android:nestedScrollingEnabled="true"
             android:scrollbars="vertical" />
 
-        <com.google.android.material.progressindicator.CircularProgressIndicator
-            android:id="@+id/pickerLoadingIndicator"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:id="@+id/pickerLoadingContainer"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:contentDescription="@string/loading_arrivals"
-            android:indeterminate="true"
-            android:visibility="gone" />
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:visibility="gone">
+
+            <com.google.android.material.progressindicator.CircularProgressIndicator
+                android:id="@+id/pickerLoadingIndicator"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/loading_arrivals"
+                android:indeterminate="true" />
+
+            <TextView
+                android:id="@+id/pickerLoadingTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:accessibilityLiveRegion="polite"
+                android:gravity="center"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurface"
+                tools:text="Downloading Trambesòs schedule…" />
+
+            <TextView
+                android:id="@+id/pickerLoadingDetail"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center"
+                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:visibility="gone"
+                tools:text="Reading timetables…" />
+
+        </LinearLayout>
 
         <TextView
             android:id="@+id/pickerEmptyText"

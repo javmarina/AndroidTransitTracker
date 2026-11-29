@@ -4,6 +4,24 @@
     <string name="no_data_available">No data available</string>
     <string name="no_stations_configured">No stations selected</string>
     <string name="loading_arrivals">Loading transit arrivals</string>
+    <string name="loading_opening_feed">Loading %1$s schedule…</string>
+    <string name="loading_downloading_feed">Downloading %1$s schedule…</string>
+    <string name="loading_importing_feed">Importing %1$s schedule…</string>
+    <string name="loading_fetching_realtime">Fetching live %1$s updates…</string>
+    <string name="loading_computing_arrivals">Calculating upcoming arrivals…</string>
+    <string name="import_stage_preparing">Preparing database…</string>
+    <string name="import_stage_routes">Reading lines…</string>
+    <string name="import_stage_stops">Reading stations…</string>
+    <string name="import_stage_calendar">Reading service calendar…</string>
+    <string name="import_stage_trips">Reading trips…</string>
+    <string name="import_stage_frequencies">Reading frequencies…</string>
+    <string name="import_stage_stop_times">Reading timetables…</string>
+    <plurals name="import_stage_stop_times_rows">
+        <item quantity="one">Reading timetables (%1$,d row)…</item>
+        <item quantity="other">Reading timetables (%1$,d rows)…</item>
+    </plurals>
+    <string name="import_stage_finalizing">Finalizing trips…</string>
+    <string name="import_stage_indexes">Building search indexes…</string>
     <string name="error_loading">Error loading %1$s</string>
     <string name="time_hours_minutes">%1$dh %2$dmin</string>
     <string name="time_minutes">%1$dmin</string>

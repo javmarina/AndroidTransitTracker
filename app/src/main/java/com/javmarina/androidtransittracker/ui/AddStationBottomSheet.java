@@ -24,7 +24,6 @@ import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.progressindicator.CircularProgressIndicator;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -69,7 +68,9 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
     private TextInputLayout mSearchInputLayout;
     private TextInputEditText mSearchEditText;
     private RecyclerView mRecyclerView;
-    private CircularProgressIndicator mLoadingIndicator;
+    private View mLoadingContainer;
+    private TextView mLoadingTitle;
+    private TextView mLoadingDetail;
     private TextView mEmptyText;
 
     private int mCurrentStep = STEP_ROUTE;
@@ -144,7 +145,9 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
         mSearchInputLayout = view.findViewById(R.id.searchInputLayout);
         mSearchEditText = view.findViewById(R.id.searchEditText);
         mRecyclerView = view.findViewById(R.id.pickerRecyclerView);
-        mLoadingIndicator = view.findViewById(R.id.pickerLoadingIndicator);
+        mLoadingContainer = view.findViewById(R.id.pickerLoadingContainer);
+        mLoadingTitle = view.findViewById(R.id.pickerLoadingTitle);
+        mLoadingDetail = view.findViewById(R.id.pickerLoadingDetail);
         mEmptyText = view.findViewById(R.id.pickerEmptyText);
 
         restoreState(savedInstanceState);
@@ -313,15 +316,24 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
 
     private void loadRoutes() {
         final int generation = ++mRequestGeneration;
-        setLoading(true);
-        mViewModel.loadRoutesForSystem(mSelectedSystem, routes -> {
-            if (!isAdded() || generation != mRequestGeneration) {
-                return;
-            }
-            mLoadedRoutes = routes;
-            setLoading(false);
-            applySearchFilter();
-        });
+        setLoading(true, getString(R.string.loading_opening_feed, mSelectedSystem.getName()), null);
+        mViewModel.loadRoutesForSystem(
+                mSelectedSystem,
+                (title, detail) -> {
+                    if (!isAdded() || generation != mRequestGeneration) {
+                        return;
+                    }
+                    setLoading(true, title, detail);
+                },
+                routes -> {
+                    if (!isAdded() || generation != mRequestGeneration) {
+                        return;
+                    }
+                    mLoadedRoutes = routes;
+                    setLoading(false, null, null);
+                    applySearchFilter();
+                }
+        );
     }
 
     private void loadStops() {
@@ -329,13 +341,13 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
             return;
         }
         final int generation = ++mRequestGeneration;
-        setLoading(true);
+        setLoading(true, getString(R.string.import_stage_stops), null);
         mViewModel.loadStopsForRoute(mSelectedSystem, mSelectedRouteId, stops -> {
             if (!isAdded() || generation != mRequestGeneration) {
                 return;
             }
             mLoadedStops = stops;
-            setLoading(false);
+            setLoading(false, null, null);
             applySearchFilter();
         });
     }
@@ -345,7 +357,7 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
             return;
         }
         final int generation = ++mRequestGeneration;
-        setLoading(true);
+        setLoading(true, getString(R.string.loading_arrivals), null);
         mViewModel.loadDirectionsForStopAndRoute(
                 mSelectedSystem,
                 mSelectedStopId,
@@ -355,15 +367,28 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
                         return;
                     }
                     mLoadedDirections = directions;
-                    setLoading(false);
+                    setLoading(false, null, null);
                     applySearchFilter();
                 }
         );
     }
 
-    private void setLoading(final boolean loading) {
-        mLoadingIndicator.setVisibility(loading ? View.VISIBLE : View.GONE);
+    private void setLoading(
+            final boolean loading,
+            @Nullable final String title,
+            @Nullable final String detail
+    ) {
+        mLoadingContainer.setVisibility(loading ? View.VISIBLE : View.GONE);
         if (loading) {
+            mLoadingTitle.setText(title != null && !title.isEmpty()
+                    ? title
+                    : getString(R.string.loading_arrivals));
+            if (detail != null && !detail.isEmpty()) {
+                mLoadingDetail.setText(detail);
+                mLoadingDetail.setVisibility(View.VISIBLE);
+            } else {
+                mLoadingDetail.setVisibility(View.GONE);
+            }
             mRecyclerView.setVisibility(View.GONE);
             mEmptyText.setVisibility(View.GONE);
         }

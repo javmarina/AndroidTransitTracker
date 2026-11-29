@@ -22,7 +22,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
-import com.google.android.material.progressindicator.CircularProgressIndicator;
 import com.google.android.material.snackbar.Snackbar;
 import com.javmarina.androidtransittracker.adapter.ArrivalInfoAdapter;
 import com.javmarina.androidtransittracker.model.ArrivalInfo;
@@ -40,7 +39,9 @@ public class MainActivity extends AppCompatActivity {
     private View mEmptyStateContainer;
     private TextView mEmptyView;
     private MaterialButton mAddStationEmptyButton;
-    private CircularProgressIndicator mLoadingSpinner;
+    private View mLoadingStateContainer;
+    private TextView mLoadingTitleText;
+    private TextView mLoadingDetailText;
     private FloatingActionButton mManageStationsFab;
     private ArrivalInfoAdapter mAdapter;
     private TransitViewModel mViewModel;
@@ -78,7 +79,9 @@ public class MainActivity extends AppCompatActivity {
         mEmptyStateContainer = findViewById(R.id.emptyStateContainer);
         mEmptyView = findViewById(R.id.emptyView);
         mAddStationEmptyButton = findViewById(R.id.addStationEmptyButton);
-        mLoadingSpinner = findViewById(R.id.loadingSpinner);
+        mLoadingStateContainer = findViewById(R.id.loadingStateContainer);
+        mLoadingTitleText = findViewById(R.id.loadingTitleText);
+        mLoadingDetailText = findViewById(R.id.loadingDetailText);
         mManageStationsFab = findViewById(R.id.manageStationsFab);
 
         mRecyclerView.setLayoutManager(new LinearLayoutManager(this));
@@ -175,21 +178,32 @@ public class MainActivity extends AppCompatActivity {
         if (arrivals.isEmpty()) {
             mRecyclerView.setVisibility(View.GONE);
             if (!state.hasFilters()) {
-                mLoadingSpinner.setVisibility(View.GONE);
+                mLoadingStateContainer.setVisibility(View.GONE);
                 mEmptyStateContainer.setVisibility(View.VISIBLE);
                 mEmptyView.setText(R.string.no_stations_configured);
                 mAddStationEmptyButton.setVisibility(View.VISIBLE);
             } else if (state.isLoading()) {
-                mLoadingSpinner.setVisibility(View.VISIBLE);
+                mLoadingStateContainer.setVisibility(View.VISIBLE);
+                final String title = state.getLoadingTitle();
+                mLoadingTitleText.setText(title != null && !title.isEmpty()
+                        ? title
+                        : getString(R.string.loading_arrivals));
+                final String detail = state.getLoadingDetail();
+                if (detail != null && !detail.isEmpty()) {
+                    mLoadingDetailText.setText(detail);
+                    mLoadingDetailText.setVisibility(View.VISIBLE);
+                } else {
+                    mLoadingDetailText.setVisibility(View.GONE);
+                }
                 mEmptyStateContainer.setVisibility(View.GONE);
             } else {
-                mLoadingSpinner.setVisibility(View.GONE);
+                mLoadingStateContainer.setVisibility(View.GONE);
                 mEmptyStateContainer.setVisibility(View.VISIBLE);
                 mEmptyView.setText(R.string.no_data_available);
                 mAddStationEmptyButton.setVisibility(View.GONE);
             }
         } else {
-            mLoadingSpinner.setVisibility(View.GONE);
+            mLoadingStateContainer.setVisibility(View.GONE);
             mEmptyStateContainer.setVisibility(View.GONE);
             mRecyclerView.setVisibility(View.VISIBLE);
         }

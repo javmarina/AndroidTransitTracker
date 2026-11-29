@@ -17,6 +17,7 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.javmarina.androidtransittracker.data.FilterStore;
 import com.javmarina.androidtransittracker.data.GtfsDataRepository;
+import com.javmarina.androidtransittracker.data.ResolvingRealtimeFetcher;
 import com.javmarina.androidtransittracker.model.ArrivalInfo;
 import com.javmarina.androidtransittracker.model.Filter;
 import com.javmarina.androidtransittracker.model.TransitSystem;
@@ -25,6 +26,7 @@ import com.javmarina.gtfs.RealtimeSnapshot;
 import com.javmarina.gtfs.model.Arrival;
 import com.javmarina.gtfs.model.ArrivalQuery;
 import com.javmarina.gtfs.model.DirectionOption;
+import com.javmarina.gtfs.model.ImportStage;
 import com.javmarina.gtfs.model.Route;
 import com.javmarina.gtfs.model.Stop;
 
@@ -51,19 +53,31 @@ public class TransitViewModel extends AndroidViewModel {
     private static final long NETWORK_REFRESH_SECONDS = 60L;
     private static final long NETWORK_REFRESH_MS = NETWORK_REFRESH_SECONDS * 1000L;
 
+    public interface StatusCallback {
+        void onStatus(@NonNull String title, @Nullable String detail);
+    }
+
     public static final class UiState {
         private final List<ArrivalInfo> arrivals;
         private final boolean loading;
         private final boolean hasFilters;
+        @Nullable
+        private final String loadingTitle;
+        @Nullable
+        private final String loadingDetail;
 
         public UiState(
                 @NonNull final List<ArrivalInfo> arrivals,
                 final boolean loading,
-                final boolean hasFilters
+                final boolean hasFilters,
+                @Nullable final String loadingTitle,
+                @Nullable final String loadingDetail
         ) {
             this.arrivals = Collections.unmodifiableList(new ArrayList<>(arrivals));
             this.loading = loading;
             this.hasFilters = hasFilters;
+            this.loadingTitle = loadingTitle;
+            this.loadingDetail = loadingDetail;
         }
 
         @NonNull
@@ -77,6 +91,16 @@ public class TransitViewModel extends AndroidViewModel {
 
         public boolean hasFilters() {
             return hasFilters;
+        }
+
+        @Nullable
+        public String getLoadingTitle() {
+            return loadingTitle;
+        }
+
+        @Nullable
+        public String getLoadingDetail() {
+            return loadingDetail;
         }
     }
 
@@ -112,6 +136,7 @@ public class TransitViewModel extends AndroidViewModel {
     private final MutableLiveData<String> mErrorMessage = new MutableLiveData<>();
 
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+    private final ResolvingRealtimeFetcher mRealtimeFetcher = new ResolvingRealtimeFetcher();
     private final ScheduledExecutorService mNetworkExecutor =
             Executors.newSingleThreadScheduledExecutor();
     private final ExecutorService mPickerExecutor = Executors.newSingleThreadExecutor();
@@ -147,8 +172,15 @@ public class TransitViewModel extends AndroidViewModel {
         mFilterStore = new FilterStore(application);
         mFilters = new ArrayList<>(mFilterStore.loadFilters());
         mFiltersLiveData = new MutableLiveData<>(Collections.unmodifiableList(new ArrayList<>(mFilters)));
+        final boolean hasFilters = !mFilters.isEmpty();
         mUiState = new MutableLiveData<>(
-                new UiState(Collections.emptyList(), !mFilters.isEmpty(), !mFilters.isEmpty())
+                new UiState(
+                        Collections.emptyList(),
+                        hasFilters,
+                        hasFilters,
+                        hasFilters ? application.getString(R.string.loading_arrivals) : null,
+                        null
+                )
         );
         mConnectivityManager = application.getSystemService(ConnectivityManager.class);
     }
@@ -206,7 +238,7 @@ public class TransitViewModel extends AndroidViewModel {
         persistAndNotifyFilters(snapshot);
         if (snapshot.isEmpty()) {
             mLastRefreshElapsedMs = 0L;
-            mUiState.setValue(new UiState(Collections.emptyList(), false, false));
+            mUiState.setValue(new UiState(Collections.emptyList(), false, false, null, null));
         } else {
             triggerImmediateRefresh();
         }
@@ -236,13 +268,36 @@ public class TransitViewModel extends AndroidViewModel {
 
     public void loadRoutesForSystem(
             @NonNull final TransitSystem system,
+            @Nullable final StatusCallback statusCallback,
             @NonNull final Consumer<List<Route>> callback
     ) {
         if (mPickerExecutor.isShutdown()) {
             return;
         }
+        final Application app = getApplication();
         mPickerExecutor.execute(() -> {
-            final GtfsFeed feed = GtfsDataRepository.getGtfsFeed(getApplication(), system);
+            if (statusCallback != null) {
+                final String openingTitle = app.getString(R.string.loading_opening_feed, system.getName());
+                mMainHandler.post(() -> statusCallback.onStatus(openingTitle, null));
+            }
+            final GtfsDataRepository.LoadProgressListener progressListener = statusCallback != null
+                    ? new GtfsDataRepository.LoadProgressListener() {
+                        @Override
+                        public void onDownloading() {
+                            final String title = app.getString(R.string.loading_downloading_feed, system.getName());
+                            mMainHandler.post(() -> statusCallback.onStatus(title, null));
+                        }
+
+                        @Override
+                        public void onImportProgress(@NonNull final ImportStage stage, final int rowsProcessed) {
+                            final String title = app.getString(R.string.loading_importing_feed, system.getName());
+                            final String detail = formatImportStage(app, stage, rowsProcessed);
+                            mMainHandler.post(() -> statusCallback.onStatus(title, detail));
+                        }
+                    }
+                    : null;
+
+            final GtfsFeed feed = GtfsDataRepository.getGtfsFeed(app, system, progressListener);
             final List<Route> routes = feed != null ? feed.getAllRoutes() : Collections.emptyList();
             mMainHandler.post(() -> callback.accept(routes));
         });
@@ -346,7 +401,13 @@ public class TransitViewModel extends AndroidViewModel {
         final List<ArrivalInfo> filtered = new ArrayList<>(current.getArrivals());
         final boolean changed = filtered.removeIf(info -> info.getArrivalTime() < nowSeconds);
         if (changed) {
-            mUiState.setValue(new UiState(filtered, current.isLoading(), current.hasFilters()));
+            mUiState.setValue(new UiState(
+                    filtered,
+                    current.isLoading(),
+                    current.hasFilters(),
+                    current.getLoadingTitle(),
+                    current.getLoadingDetail()
+            ));
         }
     }
 
@@ -398,6 +459,14 @@ public class TransitViewModel extends AndroidViewModel {
         }
     }
 
+    private void postLoadingStatus(
+            @NonNull final List<ArrivalInfo> existing,
+            @NonNull final String title,
+            @Nullable final String detail
+    ) {
+        mUiState.postValue(new UiState(existing, true, true, title, detail));
+    }
+
     private void refreshArrivals() {
         final List<Filter> activeFilters;
         synchronized (mFilters) {
@@ -407,7 +476,7 @@ public class TransitViewModel extends AndroidViewModel {
         if (activeFilters.isEmpty()) {
             mLastRefreshElapsedMs = SystemClock.elapsedRealtime();
             mLastRefreshHadError = false;
-            mUiState.postValue(new UiState(Collections.emptyList(), false, false));
+            mUiState.postValue(new UiState(Collections.emptyList(), false, false, null, null));
             return;
         }
 
@@ -416,7 +485,7 @@ public class TransitViewModel extends AndroidViewModel {
         final List<ArrivalInfo> existing = previous != null
                 ? previous.getArrivals()
                 : Collections.emptyList();
-        mUiState.postValue(new UiState(existing, true, true));
+        postLoadingStatus(existing, app.getString(R.string.loading_arrivals), null);
 
         final Collection<ArrivalInfo> arrivals = new ArrayList<>();
         final long nowSeconds = Instant.now().getEpochSecond();
@@ -432,7 +501,35 @@ public class TransitViewModel extends AndroidViewModel {
                 .collect(Collectors.toSet());
 
         for (final TransitSystem transitSystem : systems) {
-            final GtfsFeed gtfsFeed = GtfsDataRepository.getGtfsFeed(app, transitSystem);
+            postLoadingStatus(
+                    existing,
+                    app.getString(R.string.loading_opening_feed, transitSystem.getName()),
+                    null
+            );
+
+            final GtfsFeed gtfsFeed = GtfsDataRepository.getGtfsFeed(
+                    app,
+                    transitSystem,
+                    new GtfsDataRepository.LoadProgressListener() {
+                        @Override
+                        public void onDownloading() {
+                            postLoadingStatus(
+                                    existing,
+                                    app.getString(R.string.loading_downloading_feed, transitSystem.getName()),
+                                    null
+                            );
+                        }
+
+                        @Override
+                        public void onImportProgress(@NonNull final ImportStage stage, final int rowsProcessed) {
+                            postLoadingStatus(
+                                    existing,
+                                    app.getString(R.string.loading_importing_feed, transitSystem.getName()),
+                                    formatImportStage(app, stage, rowsProcessed)
+                            );
+                        }
+                    }
+            );
             if (gtfsFeed == null) {
                 hadError = true;
                 mErrorMessage.postValue(app.getString(R.string.error_loading, transitSystem.getName()));
@@ -441,14 +538,23 @@ public class TransitViewModel extends AndroidViewModel {
 
             RealtimeSnapshot realtimeSnapshot = null;
             if (!TextUtils.isEmpty(transitSystem.getRealtimeUrl())) {
+                postLoadingStatus(
+                        existing,
+                        app.getString(R.string.loading_fetching_realtime, transitSystem.getName()),
+                        null
+                );
                 try {
-                    realtimeSnapshot = gtfsFeed.fetchRealtimeOrThrow(transitSystem.getRealtimeUrl());
+                    realtimeSnapshot = gtfsFeed.fetchRealtimeOrThrow(
+                            transitSystem.getRealtimeUrl(),
+                            mRealtimeFetcher
+                    );
                 } catch (final IOException e) {
                     hadError = true;
                     mErrorMessage.postValue(app.getString(R.string.error_loading, transitSystem.getName()));
                 }
             }
 
+            postLoadingStatus(existing, app.getString(R.string.loading_computing_arrivals), null);
             for (int i = 0; i < updatedFilters.size(); i++) {
                 final Filter filter = updatedFilters.get(i);
                 if (!filter.getSystem().equals(transitSystem.getId())) {
@@ -519,7 +625,50 @@ public class TransitViewModel extends AndroidViewModel {
         synchronized (mFilters) {
             stillHasFilters = !mFilters.isEmpty();
         }
-        mUiState.postValue(new UiState(stillHasFilters ? data : Collections.emptyList(), false, stillHasFilters));
+        mUiState.postValue(new UiState(
+                stillHasFilters ? data : Collections.emptyList(),
+                false,
+                stillHasFilters,
+                null,
+                null
+        ));
+    }
+
+    @Nullable
+    private static String formatImportStage(
+            @NonNull final Application app,
+            @NonNull final ImportStage stage,
+            final int rowsProcessed
+    ) {
+        switch (stage) {
+            case PREPARING:
+                return app.getString(R.string.import_stage_preparing);
+            case PARSING_ROUTES:
+                return app.getString(R.string.import_stage_routes);
+            case PARSING_STOPS:
+                return app.getString(R.string.import_stage_stops);
+            case PARSING_CALENDAR:
+                return app.getString(R.string.import_stage_calendar);
+            case PARSING_TRIPS:
+                return app.getString(R.string.import_stage_trips);
+            case PARSING_FREQUENCIES:
+                return app.getString(R.string.import_stage_frequencies);
+            case PARSING_STOP_TIMES:
+                return rowsProcessed > 0
+                        ? app.getResources().getQuantityString(
+                                R.plurals.import_stage_stop_times_rows,
+                                rowsProcessed,
+                                rowsProcessed
+                        )
+                        : app.getString(R.string.import_stage_stop_times);
+            case FINALIZING_TRIPS:
+                return app.getString(R.string.import_stage_finalizing);
+            case CREATING_INDEXES:
+                return app.getString(R.string.import_stage_indexes);
+            case COMPLETED:
+            default:
+                return null;
+        }
     }
 
     private void applyEnrichedMetadata(@NonNull final List<Filter> enriched) {

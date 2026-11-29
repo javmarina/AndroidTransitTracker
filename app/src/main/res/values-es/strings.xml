@@ -4,6 +4,25 @@
     <string name="no_data_available">No hay datos disponibles</string>
     <string name="no_stations_configured">No hay estaciones seleccionadas</string>
     <string name="loading_arrivals">Cargando próximas llegadas</string>
+    <string name="loading_opening_feed">Cargando horarios de %1$s…</string>
+    <string name="loading_downloading_feed">Descargando horarios de %1$s…</string>
+    <string name="loading_importing_feed">Importando horarios de %1$s…</string>
+    <string name="loading_fetching_realtime">Consultando tiempo real de %1$s…</string>
+    <string name="loading_computing_arrivals">Calculando próximas llegadas…</string>
+    <string name="import_stage_preparing">Preparando base de datos…</string>
+    <string name="import_stage_routes">Leyendo líneas…</string>
+    <string name="import_stage_stops">Leyendo estaciones…</string>
+    <string name="import_stage_calendar">Leyendo calendario…</string>
+    <string name="import_stage_trips">Leyendo trayectos…</string>
+    <string name="import_stage_frequencies">Leyendo frecuencias…</string>
+    <string name="import_stage_stop_times">Leyendo horarios…</string>
+    <plurals name="import_stage_stop_times_rows">
+        <item quantity="one">Leyendo horarios (%1$,d fila)…</item>
+        <item quantity="many">Leyendo horarios (%1$,d filas)…</item>
+        <item quantity="other">Leyendo horarios (%1$,d filas)…</item>
+    </plurals>
+    <string name="import_stage_finalizing">Finalizando trayectos…</string>
+    <string name="import_stage_indexes">Creando índices de búsqueda…</string>
     <string name="error_loading">Error al cargar %1$s</string>
     <string name="time_hours_minutes">%1$dh %2$dmin</string>
     <string name="time_minutes">%1$dmin</string>

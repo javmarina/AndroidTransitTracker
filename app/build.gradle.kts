@@ -1,5 +1,20 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
+}
+
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun buildConfigString(key: String): String {
+    val raw = localProps.getProperty(key, "").trim()
+    val escaped = raw.replace("\\", "\\\\").replace("\"", "\\\"")
+    return "\"$escaped\""
 }
 
 android {
@@ -16,6 +31,9 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+
+        buildConfigField("String", "TMB_APP_ID", buildConfigString("tmb.appId"))
+        buildConfigField("String", "TMB_APP_KEY", buildConfigString("tmb.appKey"))
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -60,6 +78,7 @@ android {
         }
     }
     buildFeatures {
+        buildConfig = true
         viewBinding = false
     }
     buildToolsVersion = "37.0.0"
