@@ -3,7 +3,7 @@ package com.javmarina.gtfs
 import com.google.transit.realtime.GtfsRealtime
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 
 /**
  * Pluggable HTTP transport for downloading GTFS-Realtime protobuf feeds.
@@ -23,7 +23,12 @@ class DefaultRealtimeFetcher @JvmOverloads constructor(
 
     @Throws(IOException::class)
     override fun fetch(url: String): ByteArray {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        val parsedUrl = try {
+            URI.create(url).toURL()
+        } catch (e: IllegalArgumentException) {
+            throw IOException("Invalid GTFS-RT URL: $url", e)
+        }
+        val connection = (parsedUrl.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = connectTimeoutMs
             readTimeout = readTimeoutMs

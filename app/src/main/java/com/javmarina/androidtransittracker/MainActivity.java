@@ -1,14 +1,22 @@
 package com.javmarina.androidtransittracker;
 
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.EdgeToEdge;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -25,6 +33,7 @@ import com.javmarina.gtfs.model.Route;
 import com.javmarina.gtfs.model.Stop;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -37,8 +46,10 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
-
 public class MainActivity extends AppCompatActivity {
+
+    private static final long NETWORK_REFRESH_SECONDS = 60L;
+    private static final long UI_TICK_INTERVAL_MS = 15_000L;
 
     private static final Filter[] FILTERS = {
             //new Filter("FGC", "RB", "S1", "NA"),
@@ -60,15 +71,24 @@ public class MainActivity extends AppCompatActivity {
     private ScheduledFuture<?> mNetworkFuture;
     private Runnable mNetworkRunnable;
 
-    private ScheduledExecutorService mUiUpdateExecutor;
-    @Nullable
-    private ScheduledFuture<?> mUiUpdateFuture;
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private Runnable mUiUpdateRunnable;
 
     @Override
-    protected void onCreate(final Bundle savedInstanceState) {
+    protected void onCreate(@Nullable final Bundle savedInstanceState) {
+        EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+
+        final View rootView = findViewById(R.id.main);
+        ViewCompat.setOnApplyWindowInsetsListener(rootView, (view, windowInsets) -> {
+            final Insets insets = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+            );
+            view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+        applyImmersiveMode();
 
         mRecyclerView = findViewById(R.id.recyclerView);
         mEmptyView = findViewById(R.id.emptyView);
@@ -82,6 +102,31 @@ public class MainActivity extends AppCompatActivity {
         setupUiUpdateRunnable();
 
         updateUi(new ArrayList<>());
+    }
+
+    @Override
+    public void onWindowFocusChanged(final boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            applyImmersiveMode();
+        }
+    }
+
+    private void applyImmersiveMode() {
+        final WindowInsetsControllerCompat controller =
+                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        controller.setSystemBarsBehavior(
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        );
+        controller.hide(WindowInsetsCompat.Type.systemBars());
+    }
+
+    private void runOnUiThreadIfActive(final Runnable action) {
+        runOnUiThread(() -> {
+            if (!isFinishing() && !isDestroyed()) {
+                action.run();
+            }
+        });
     }
 
     private void updateUi(final List<ArrivalInfo> data) {
@@ -105,11 +150,13 @@ public class MainActivity extends AppCompatActivity {
     private void setupNetworkRunnable() {
         mNetworkExecutor = Executors.newSingleThreadScheduledExecutor();
         mNetworkRunnable = () -> {
-            mIsLoading = true;
-            runOnUiThread(() -> updateUi(mAdapter.getCurrentList()));
+            runOnUiThreadIfActive(() -> {
+                mIsLoading = true;
+                updateUi(mAdapter.getCurrentList());
+            });
 
             final Collection<ArrivalInfo> arrivals = new ArrayList<>();
-            final long nowSeconds = System.currentTimeMillis() / 1000;
+            final long nowSeconds = Instant.now().getEpochSecond();
 
             final Set<TransitSystem> systems = Arrays.stream(FILTERS)
                     .map(Filter::getSystem)
@@ -121,7 +168,7 @@ public class MainActivity extends AppCompatActivity {
             for (final TransitSystem transitSystem : systems) {
                 final GtfsFeed gtfsFeed = GtfsDataRepository.getGtfsFeed(this, transitSystem);
                 if (gtfsFeed == null) {
-                    runOnUiThread(() -> Toast.makeText(
+                    runOnUiThreadIfActive(() -> Toast.makeText(
                             this,
                             getString(R.string.error_loading, transitSystem.getName()),
                             Toast.LENGTH_LONG
@@ -134,7 +181,7 @@ public class MainActivity extends AppCompatActivity {
                     try {
                         realtimeSnapshot = gtfsFeed.fetchRealtimeOrThrow(transitSystem.getRealtimeUrl());
                     } catch (final IOException e) {
-                        runOnUiThread(() -> Toast.makeText(
+                        runOnUiThreadIfActive(() -> Toast.makeText(
                                 this,
                                 getString(R.string.error_loading, transitSystem.getName()),
                                 Toast.LENGTH_LONG
@@ -171,7 +218,7 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
 
-            final long currentSeconds = System.currentTimeMillis() / 1000;
+            final long currentSeconds = Instant.now().getEpochSecond();
             final ArrayList<ArrivalInfo> data = new ArrayList<>(arrivals.size());
             if (!arrivals.isEmpty()) {
                 final Collection<ArrivalInfo> uniqueArrivals = new ArrayList<>(
@@ -190,8 +237,11 @@ public class MainActivity extends AppCompatActivity {
                 data.sort(Comparator.comparingLong(ArrivalInfo::getArrivalTime));
             }
 
-            mIsLoading = false;
-            runOnUiThread(() -> updateUi(data));
+            runOnUiThreadIfActive(() -> {
+                mIsLoading = false;
+                updateUi(data);
+                mAdapter.refreshRemainingTimes();
+            });
         };
     }
 
@@ -216,14 +266,23 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupUiUpdateRunnable() {
-        mUiUpdateExecutor = Executors.newSingleThreadScheduledExecutor();
-        mUiUpdateRunnable = () -> {
-            final List<ArrivalInfo> currentList = new ArrayList<>(mAdapter.getCurrentList());
-            final long currentTimeSeconds = System.currentTimeMillis() / 1000;
-            final boolean listChanged = currentList.removeIf(arrivalInfo -> arrivalInfo.getArrivalTime() < currentTimeSeconds);
+        mUiUpdateRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                final List<ArrivalInfo> currentList = new ArrayList<>(mAdapter.getCurrentList());
+                final long currentTimeSeconds = Instant.now().getEpochSecond();
+                final boolean listChanged = currentList.removeIf(
+                        arrivalInfo -> arrivalInfo.getArrivalTime() < currentTimeSeconds
+                );
 
-            if (listChanged) {
-                runOnUiThread(() -> updateUi(currentList));
+                if (listChanged) {
+                    updateUi(currentList);
+                }
+                mAdapter.refreshRemainingTimes();
+                mMainHandler.postDelayed(this, UI_TICK_INTERVAL_MS);
             }
         };
     }
@@ -232,11 +291,15 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if (mNetworkFuture == null || mNetworkFuture.isDone()) {
-            mNetworkFuture = mNetworkExecutor.scheduleWithFixedDelay(mNetworkRunnable, 0, 60, TimeUnit.SECONDS);
+            mNetworkFuture = mNetworkExecutor.scheduleWithFixedDelay(
+                    mNetworkRunnable,
+                    0,
+                    NETWORK_REFRESH_SECONDS,
+                    TimeUnit.SECONDS
+            );
         }
-        if (mUiUpdateFuture == null || mUiUpdateFuture.isDone()) {
-            mUiUpdateFuture = mUiUpdateExecutor.scheduleWithFixedDelay(mUiUpdateRunnable, 0, 60, TimeUnit.SECONDS);
-        }
+        mMainHandler.removeCallbacks(mUiUpdateRunnable);
+        mMainHandler.postDelayed(mUiUpdateRunnable, UI_TICK_INTERVAL_MS);
     }
 
     @Override
@@ -246,20 +309,15 @@ public class MainActivity extends AppCompatActivity {
             mNetworkFuture.cancel(false);
             mNetworkFuture = null;
         }
-        if (mUiUpdateFuture != null) {
-            mUiUpdateFuture.cancel(false);
-            mUiUpdateFuture = null;
-        }
+        mMainHandler.removeCallbacks(mUiUpdateRunnable);
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        mMainHandler.removeCallbacks(mUiUpdateRunnable);
         if (mNetworkExecutor != null) {
             mNetworkExecutor.shutdownNow();
-        }
-        if (mUiUpdateExecutor != null) {
-            mUiUpdateExecutor.shutdownNow();
         }
     }
 }

@@ -6,16 +6,15 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:keepScreenOn="true"
-    android:fitsSystemWindows="true"
     tools:context=".MainActivity">
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recyclerView"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:layout_margin="16dp"
-        android:layout_marginLeft="64dp"
-        android:layout_marginRight="64dp"
+        android:clipToPadding="false"
+        android:paddingHorizontal="@dimen/list_horizontal_padding"
+        android:paddingVertical="@dimen/list_vertical_padding"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -23,12 +22,14 @@
 
     <TextView
         android:id="@+id/emptyView"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:text="@string/no_data_available"
-        android:visibility="gone"
-        android:textSize="48sp"
         android:fontFamily="@font/spacemono_regular"
+        android:gravity="center"
+        android:paddingHorizontal="@dimen/list_horizontal_padding"
+        android:text="@string/no_data_available"
+        android:textSize="@dimen/empty_text_size"
+        android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"

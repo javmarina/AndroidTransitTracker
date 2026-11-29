@@ -2,13 +2,16 @@ package com.javmarina.androidtransittracker.adapter;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -16,7 +19,16 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.javmarina.androidtransittracker.R;
 import com.javmarina.androidtransittracker.model.ArrivalInfo;
 
+import java.time.Instant;
+import java.util.List;
+
 public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdapter.ViewHolder> {
+
+    private static final Object PAYLOAD_TIME_UPDATE = new Object();
+    @ColorInt
+    private static final int DEFAULT_ROUTE_BACKGROUND_COLOR = 0xFF424242;
+    @ColorInt
+    private static final int DEFAULT_ROUTE_TEXT_COLOR = Color.WHITE;
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
         private final TextView routeTextView;
@@ -59,7 +71,14 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
         super(DIFF_CALLBACK);
     }
 
-    private static final DiffUtil.ItemCallback<ArrivalInfo> DIFF_CALLBACK = new DiffUtil.ItemCallback<ArrivalInfo>() {
+    public void refreshRemainingTimes() {
+        final int count = getItemCount();
+        if (count > 0) {
+            notifyItemRangeChanged(0, count, PAYLOAD_TIME_UPDATE);
+        }
+    }
+
+    private static final DiffUtil.ItemCallback<ArrivalInfo> DIFF_CALLBACK = new DiffUtil.ItemCallback<>() {
         @Override
         public boolean areItemsTheSame(@NonNull final ArrivalInfo oldItem, @NonNull final ArrivalInfo newItem) {
             return oldItem.getRoute().getRouteId().equals(newItem.getRoute().getRouteId()) &&
@@ -83,6 +102,19 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
     }
 
     @Override
+    public void onBindViewHolder(
+            @NonNull final ArrivalInfoAdapter.ViewHolder viewHolder,
+            final int position,
+            @NonNull final List<Object> payloads
+    ) {
+        if (!payloads.isEmpty() && payloads.contains(PAYLOAD_TIME_UPDATE)) {
+            bindRemainingTime(viewHolder, getItem(position));
+            return;
+        }
+        super.onBindViewHolder(viewHolder, position, payloads);
+    }
+
+    @Override
     public void onBindViewHolder(@NonNull final ArrivalInfoAdapter.ViewHolder viewHolder, final int position) {
         final Context context = viewHolder.itemView.getContext();
         final ArrivalInfo arrivalInfo = getItem(position);
@@ -94,15 +126,26 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
 
         viewHolder.getLiveImageView().setVisibility(arrivalInfo.isLive() ? View.VISIBLE : View.GONE);
 
-        viewHolder.getRouteTextView().setTextColor(Color.parseColor('#' + arrivalInfo.getRoute().getTextColor()));
-        viewHolder.getRouteTextView().setBackgroundColor(Color.parseColor('#' + arrivalInfo.getRoute().getColor()));
+        viewHolder.getRouteTextView().setTextColor(
+                parseRouteColor(arrivalInfo.getRoute().getTextColor(), DEFAULT_ROUTE_TEXT_COLOR)
+        );
+        viewHolder.getRouteTextView().setBackgroundColor(
+                parseRouteColor(arrivalInfo.getRoute().getColor(), DEFAULT_ROUTE_BACKGROUND_COLOR)
+        );
 
-        final long currentTimeInSeconds = System.currentTimeMillis() / 1000;
+        bindRemainingTime(viewHolder, arrivalInfo);
+    }
+
+    private static void bindRemainingTime(
+            @NonNull final ArrivalInfoAdapter.ViewHolder viewHolder,
+            @NonNull final ArrivalInfo arrivalInfo
+    ) {
+        final Context context = viewHolder.itemView.getContext();
+        final long currentTimeInSeconds = Instant.now().getEpochSecond();
         final long remainingTimeInSeconds = arrivalInfo.getArrivalTime() - currentTimeInSeconds;
         final long remainingTimeInMinutes = remainingTimeInSeconds / 60;
 
         final String rightText;
-
         if (remainingTimeInMinutes <= 0) {
             rightText = context.getString(R.string.status_departed);
         } else if (remainingTimeInMinutes > 60) {
@@ -113,5 +156,18 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
             rightText = context.getString(R.string.time_minutes, (int) remainingTimeInMinutes);
         }
         viewHolder.getTimeTextView().setText(rightText);
+    }
+
+    @ColorInt
+    private static int parseRouteColor(@Nullable final String hexColor, @ColorInt final int fallbackColor) {
+        if (TextUtils.isEmpty(hexColor)) {
+            return fallbackColor;
+        }
+        try {
+            final String normalized = hexColor.startsWith("#") ? hexColor : '#' + hexColor;
+            return Color.parseColor(normalized);
+        } catch (final IllegalArgumentException e) {
+            return fallbackColor;
+        }
     }
 }

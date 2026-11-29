@@ -1,6 +1,7 @@
 package com.javmarina.androidtransittracker.data;
 
 import android.content.Context;
+import android.util.Log;
 
 import androidx.annotation.Nullable;
 
@@ -12,6 +13,7 @@ import java.io.IOException;
 
 public final class GtfsDataRepository {
 
+    private static final String TAG = "GtfsDataRepository";
     private static volatile GtfsRepository sRepository;
 
     private GtfsDataRepository() {
@@ -37,7 +39,7 @@ public final class GtfsDataRepository {
                     transitSystem.getPath()
             );
         } catch (final IOException e) {
-            e.printStackTrace();
+            Log.e(TAG, "Failed to open GTFS feed for " + transitSystem.getId(), e);
             return null;
         }
     }
