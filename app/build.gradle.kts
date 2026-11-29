@@ -20,6 +20,10 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    androidResources {
+        localeFilters += listOf("en", "es")
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -43,7 +47,16 @@ android {
 
     packaging {
         resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1,DEPENDENCIES}"
+            excludes += listOf(
+                "/META-INF/{AL2.0,LGPL2.1,DEPENDENCIES}",
+                "/META-INF/*.version",
+                "/META-INF/**/LICENSE.txt",
+                "/META-INF/*.kotlin_module",
+                "/google/protobuf/*.proto",
+                "/com/google/transit/realtime/*.proto",
+                "/kotlin/**",
+                "/DebugProbesKt.bin"
+            )
         }
     }
     buildFeatures {
