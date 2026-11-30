@@ -7,6 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -50,6 +51,7 @@ import java.util.stream.Collectors;
 
 public class TransitViewModel extends AndroidViewModel {
 
+    private static final String TAG = "TransitViewModel";
     private static final long NETWORK_REFRESH_SECONDS = 60L;
     private static final long NETWORK_REFRESH_MS = NETWORK_REFRESH_SECONDS * 1000L;
 
@@ -417,7 +419,7 @@ public class TransitViewModel extends AndroidViewModel {
             return;
         }
         mNetworkFuture = mNetworkExecutor.scheduleWithFixedDelay(
-                this::refreshArrivals,
+                this::safeRefreshArrivals,
                 initialDelayMs,
                 NETWORK_REFRESH_MS,
                 TimeUnit.MILLISECONDS
@@ -465,6 +467,23 @@ public class TransitViewModel extends AndroidViewModel {
             @Nullable final String detail
     ) {
         mUiState.postValue(new UiState(existing, true, true, title, detail));
+    }
+
+    private void safeRefreshArrivals() {
+        try {
+            refreshArrivals();
+        } catch (final RuntimeException e) {
+            Log.e(TAG, "Unexpected error refreshing arrivals", e);
+            mLastRefreshElapsedMs = SystemClock.elapsedRealtime();
+            mLastRefreshHadError = true;
+            final UiState prev = mUiState.getValue();
+            final List<ArrivalInfo> existing = prev != null ? prev.getArrivals() : Collections.emptyList();
+            final boolean hasFilters;
+            synchronized (mFilters) {
+                hasFilters = !mFilters.isEmpty();
+            }
+            mUiState.postValue(new UiState(existing, false, hasFilters, null, null));
+        }
     }
 
     private void refreshArrivals() {

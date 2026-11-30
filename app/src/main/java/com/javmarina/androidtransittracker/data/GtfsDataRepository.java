@@ -16,7 +16,6 @@ import com.javmarina.gtfs.model.FeedMetadata;
 import com.javmarina.gtfs.model.ImportProgressListener;
 import com.javmarina.gtfs.model.ImportStage;
 
-import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -88,8 +87,8 @@ public final class GtfsDataRepository {
                 );
                 sLastFailedRefreshMs.remove(feedId);
                 return updated;
-            } catch (final IOException e) {
-                Log.w(TAG, "Failed to download GTFS feed for " + feedId, e);
+            } catch (final Exception e) {
+                Log.w(TAG, "Failed to download/import GTFS feed for " + feedId, e);
                 if (existing != null) {
                     sLastFailedRefreshMs.put(feedId, SystemClock.elapsedRealtime());
                     return existing;
@@ -105,7 +104,7 @@ public final class GtfsDataRepository {
                         transitSystem.getAssetPath(),
                         importListener
                 );
-            } catch (final IOException e) {
+            } catch (final Exception e) {
                 Log.e(TAG, "Failed to open bundled GTFS feed for " + feedId, e);
             }
         }
