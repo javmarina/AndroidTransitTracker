@@ -47,7 +47,11 @@ internal class AndroidSqlDatabase(
 ) : SqlDatabase {
 
     override fun execSQL(sql: String) {
-        db.execSQL(sql)
+        if (sql.trimStart().startsWith("PRAGMA", ignoreCase = true)) {
+            db.rawQuery(sql, null).use { it.moveToNext() }
+        } else {
+            db.execSQL(sql)
+        }
     }
 
     override fun compileStatement(sql: String): SqlStatement {
