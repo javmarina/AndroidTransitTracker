@@ -8,6 +8,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.HorizontalScrollView;
 import android.widget.TextView;
 
@@ -61,6 +62,10 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
     private static final int STEP_STOP = 1;
     private static final int STEP_DIRECTION = 2;
 
+    private static final long FADE_OUT_MS = 90L;
+    private static final long FADE_IN_MS = 140L;
+    private static final long LOADING_INDICATOR_DELAY_MS = 180L;
+
     private TransitViewModel mViewModel;
     private PickerOptionAdapter mAdapter;
 
@@ -96,6 +101,16 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
     private List<Stop> mLoadedStops = Collections.emptyList();
     private List<TransitViewModel.PickerDirection> mLoadedDirections = Collections.emptyList();
     private int mRequestGeneration = 0;
+    private boolean mSuppressSearchWatcher = false;
+    private boolean mIsFadingOut = false;
+    @Nullable
+    private List<PickerOptionAdapter.Option> mPendingRevealOptions;
+    @Nullable
+    private Runnable mDeferredLoadingRunnable;
+    @Nullable
+    private String mPendingLoadingTitle;
+    @Nullable
+    private String mPendingLoadingDetail;
 
     private final OnBackPressedCallback mStepBackCallback = new OnBackPressedCallback(false) {
         @Override
@@ -174,6 +189,7 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
 
         mAdapter = new PickerOptionAdapter(this::onOptionSelected);
         mRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
+        mRecyclerView.setItemAnimator(null);
         mRecyclerView.setAdapter(mAdapter);
 
         mStepBackButton.setOnClickListener(v -> navigateBackStep());
@@ -184,7 +200,9 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
 
             @Override
             public void onTextChanged(final CharSequence s, final int start, final int before, final int count) {
-                applySearchFilter();
+                if (!mSuppressSearchWatcher) {
+                    applySearchFilter(false);
+                }
             }
 
             @Override
@@ -193,7 +211,21 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
         });
 
         setupSystemChips();
-        renderCurrentStep(true);
+        renderCurrentStep(true, false);
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        cancelPendingLoading();
+        if (mRecyclerView != null) {
+            mRecyclerView.animate().cancel();
+        }
+        if (mEmptyText != null) {
+            mEmptyText.animate().cancel();
+        }
+        mPendingRevealOptions = null;
+        mIsFadingOut = false;
     }
 
     @Override
@@ -259,7 +291,7 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
                     mSelectedStopName = null;
                     mCurrentStep = STEP_ROUTE;
                     clearSearchText();
-                    renderCurrentStep(true);
+                    renderCurrentStep(true, true);
                 }
             });
             mSystemChipGroup.addView(chip);
@@ -272,7 +304,7 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
             mSelectedStopName = null;
             mCurrentStep = STEP_STOP;
             clearSearchText();
-            renderCurrentStep(mLoadedStops.isEmpty());
+            renderCurrentStep(mLoadedStops.isEmpty(), true);
         } else if (mCurrentStep == STEP_STOP) {
             mSelectedRouteId = null;
             mSelectedRouteDisplayName = null;
@@ -280,13 +312,13 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
             mSelectedRouteTextColor = null;
             mCurrentStep = STEP_ROUTE;
             clearSearchText();
-            renderCurrentStep(mLoadedRoutes.isEmpty());
+            renderCurrentStep(mLoadedRoutes.isEmpty(), true);
         } else {
             dismiss();
         }
     }
 
-    private void renderCurrentStep(final boolean reloadData) {
+    private void renderCurrentStep(final boolean reloadData, final boolean animateTransition) {
         mStepBackCallback.setEnabled(mCurrentStep != STEP_ROUTE);
         mStepBackButton.setVisibility(mCurrentStep == STEP_ROUTE ? View.GONE : View.VISIBLE);
         mSystemChipsScroll.setVisibility(mCurrentStep == STEP_ROUTE ? View.VISIBLE : View.GONE);
@@ -296,11 +328,6 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
             mSelectionSummaryText.setVisibility(View.GONE);
             mSearchInputLayout.setVisibility(View.VISIBLE);
             mSearchInputLayout.setHint(getString(R.string.search_lines_hint));
-            if (reloadData) {
-                loadRoutes();
-            } else {
-                applySearchFilter();
-            }
         } else if (mCurrentStep == STEP_STOP) {
             mStepTitleText.setText(R.string.select_station_title);
             mSelectionSummaryText.setVisibility(View.VISIBLE);
@@ -311,11 +338,6 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
             ));
             mSearchInputLayout.setVisibility(View.VISIBLE);
             mSearchInputLayout.setHint(getString(R.string.search_stations_hint));
-            if (reloadData) {
-                loadStops();
-            } else {
-                applySearchFilter();
-            }
         } else {
             mStepTitleText.setText(R.string.select_direction_title);
             mSelectionSummaryText.setVisibility(View.VISIBLE);
@@ -326,32 +348,92 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
                     mSelectedStopName != null ? mSelectedStopName : ""
             ));
             mSearchInputLayout.setVisibility(View.GONE);
+        }
+
+        if (animateTransition) {
+            startListFadeOut();
+        } else {
+            mIsFadingOut = false;
+            mPendingRevealOptions = null;
+            mRecyclerView.animate().cancel();
+            mEmptyText.animate().cancel();
+        }
+
+        if (mCurrentStep == STEP_ROUTE) {
+            if (reloadData) {
+                loadRoutes();
+            } else {
+                applySearchFilter(animateTransition);
+            }
+        } else if (mCurrentStep == STEP_STOP) {
+            if (reloadData) {
+                loadStops();
+            } else {
+                applySearchFilter(animateTransition);
+            }
+        } else {
             if (reloadData) {
                 loadDirections();
             } else {
-                applySearchFilter();
+                applySearchFilter(animateTransition);
             }
         }
     }
 
+    private void startListFadeOut() {
+        mPendingRevealOptions = null;
+        mRecyclerView.animate().cancel();
+        mEmptyText.animate().cancel();
+
+        final View activeView = mRecyclerView.getVisibility() == View.VISIBLE
+                ? mRecyclerView
+                : (mEmptyText.getVisibility() == View.VISIBLE ? mEmptyText : null);
+
+        if (activeView == null || activeView.getAlpha() <= 0.05f) {
+            mIsFadingOut = false;
+            mRecyclerView.setAlpha(0f);
+            mEmptyText.setAlpha(0f);
+            return;
+        }
+
+        mIsFadingOut = true;
+        activeView.animate()
+                .alpha(0f)
+                .setDuration(FADE_OUT_MS)
+                .withEndAction(() -> {
+                    if (!isAdded()) {
+                        return;
+                    }
+                    mIsFadingOut = false;
+                    if (mPendingRevealOptions != null) {
+                        final List<PickerOptionAdapter.Option> ready = mPendingRevealOptions;
+                        mPendingRevealOptions = null;
+                        commitAndFadeInOptions(ready);
+                    } else if (mDeferredLoadingRunnable == null && mPendingLoadingTitle != null) {
+                        showLoadingNow(mPendingLoadingTitle, mPendingLoadingDetail);
+                    }
+                })
+                .start();
+    }
+
     private void loadRoutes() {
         final int generation = ++mRequestGeneration;
-        setLoading(true, getString(R.string.loading_opening_feed, mSelectedSystem.getName()), null);
+        scheduleLoading(getString(R.string.loading_opening_feed, mSelectedSystem.getName()), null);
         mViewModel.loadRoutesForSystem(
                 mSelectedSystem,
                 (title, detail) -> {
                     if (!isAdded() || generation != mRequestGeneration) {
                         return;
                     }
-                    setLoading(true, title, detail);
+                    updateLoadingStatus(title, detail);
                 },
                 routes -> {
                     if (!isAdded() || generation != mRequestGeneration) {
                         return;
                     }
                     mLoadedRoutes = routes;
-                    setLoading(false, null, null);
-                    applySearchFilter();
+                    hideLoading();
+                    applySearchFilter(true);
                 }
         );
     }
@@ -361,14 +443,14 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
             return;
         }
         final int generation = ++mRequestGeneration;
-        setLoading(true, getString(R.string.import_stage_stops), null);
+        scheduleLoading(getString(R.string.import_stage_stops), null);
         mViewModel.loadStopsForRoute(mSelectedSystem, mSelectedRouteId, stops -> {
             if (!isAdded() || generation != mRequestGeneration) {
                 return;
             }
             mLoadedStops = stops;
-            setLoading(false, null, null);
-            applySearchFilter();
+            hideLoading();
+            applySearchFilter(true);
         });
     }
 
@@ -377,7 +459,7 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
             return;
         }
         final int generation = ++mRequestGeneration;
-        setLoading(true, getString(R.string.loading_arrivals), null);
+        scheduleLoading(getString(R.string.loading_arrivals), null);
         mViewModel.loadDirectionsForStopAndRoute(
                 mSelectedSystem,
                 mSelectedStopId,
@@ -387,34 +469,71 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
                         return;
                     }
                     mLoadedDirections = directions;
-                    setLoading(false, null, null);
-                    applySearchFilter();
+                    hideLoading();
+                    applySearchFilter(true);
                 }
         );
     }
 
-    private void setLoading(
-            final boolean loading,
-            @Nullable final String title,
-            @Nullable final String detail
-    ) {
-        mLoadingContainer.setVisibility(loading ? View.VISIBLE : View.GONE);
-        if (loading) {
-            mLoadingTitle.setText(title != null && !title.isEmpty()
-                    ? title
-                    : getString(R.string.loading_arrivals));
-            if (detail != null && !detail.isEmpty()) {
-                mLoadingDetail.setText(detail);
-                mLoadingDetail.setVisibility(View.VISIBLE);
-            } else {
-                mLoadingDetail.setVisibility(View.GONE);
+    private void scheduleLoading(@NonNull final String title, @Nullable final String detail) {
+        cancelPendingLoading();
+        mPendingLoadingTitle = title;
+        mPendingLoadingDetail = detail;
+        final int generation = mRequestGeneration;
+        mDeferredLoadingRunnable = () -> {
+            mDeferredLoadingRunnable = null;
+            if (!isAdded() || generation != mRequestGeneration) {
+                return;
             }
-            mRecyclerView.setVisibility(View.GONE);
-            mEmptyText.setVisibility(View.GONE);
+            if (!mIsFadingOut) {
+                showLoadingNow(mPendingLoadingTitle, mPendingLoadingDetail);
+            }
+        };
+        mLoadingContainer.postDelayed(mDeferredLoadingRunnable, LOADING_INDICATOR_DELAY_MS);
+    }
+
+    private void updateLoadingStatus(@NonNull final String title, @Nullable final String detail) {
+        mPendingLoadingTitle = title;
+        mPendingLoadingDetail = detail;
+        if (mLoadingContainer.getVisibility() == View.VISIBLE) {
+            applyLoadingText(title, detail);
         }
     }
 
-    private void applySearchFilter() {
+    private void showLoadingNow(@Nullable final String title, @Nullable final String detail) {
+        applyLoadingText(title, detail);
+        mLoadingContainer.setVisibility(View.VISIBLE);
+        mRecyclerView.setVisibility(View.GONE);
+        mEmptyText.setVisibility(View.GONE);
+    }
+
+    private void applyLoadingText(@Nullable final String title, @Nullable final String detail) {
+        mLoadingTitle.setText(title != null && !title.isEmpty()
+                ? title
+                : getString(R.string.loading_arrivals));
+        if (detail != null && !detail.isEmpty()) {
+            mLoadingDetail.setText(detail);
+            mLoadingDetail.setVisibility(View.VISIBLE);
+        } else {
+            mLoadingDetail.setVisibility(View.GONE);
+        }
+    }
+
+    private void hideLoading() {
+        cancelPendingLoading();
+        mPendingLoadingTitle = null;
+        mPendingLoadingDetail = null;
+        mLoadingContainer.setVisibility(View.GONE);
+    }
+
+    private void cancelPendingLoading() {
+        if (mDeferredLoadingRunnable != null && mLoadingContainer != null) {
+            mLoadingContainer.removeCallbacks(mDeferredLoadingRunnable);
+        }
+        mDeferredLoadingRunnable = null;
+    }
+
+    private void applySearchFilter(final boolean animateReveal) {
         final CharSequence rawQuery = mSearchEditText.getText();
         final String query = rawQuery != null
                 ? rawQuery.toString().trim().toLowerCase(Locale.getDefault())
@@ -473,10 +592,44 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
             }
         }
 
-        mAdapter.submitList(options);
+        if (animateReveal) {
+            if (mIsFadingOut) {
+                mPendingRevealOptions = options;
+            } else {
+                commitAndFadeInOptions(options);
+            }
+        } else {
+            mPendingRevealOptions = null;
+            mAdapter.submitList(options);
+            final boolean isEmpty = options.isEmpty();
+            mEmptyText.setAlpha(1f);
+            mRecyclerView.setAlpha(1f);
+            mEmptyText.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
+            mRecyclerView.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    private void commitAndFadeInOptions(@NonNull final List<PickerOptionAdapter.Option> options) {
         final boolean isEmpty = options.isEmpty();
-        mEmptyText.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
-        mRecyclerView.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
+        mAdapter.submitList(null);
+        mAdapter.submitList(options, () -> {
+            if (!isAdded()) {
+                return;
+            }
+            mRecyclerView.scrollToPosition(0);
+            final View target = isEmpty ? mEmptyText : mRecyclerView;
+            final View other = isEmpty ? mRecyclerView : mEmptyText;
+            other.animate().cancel();
+            other.setVisibility(View.GONE);
+            target.animate().cancel();
+            target.setAlpha(0f);
+            target.setVisibility(View.VISIBLE);
+            target.animate()
+                    .alpha(1f)
+                    .setDuration(FADE_IN_MS)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .start();
+        });
     }
 
     private void onOptionSelected(@NonNull final PickerOptionAdapter.Option option) {
@@ -493,7 +646,7 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
             if (mSelectedRouteId != null) {
                 mCurrentStep = STEP_STOP;
                 clearSearchText();
-                renderCurrentStep(true);
+                renderCurrentStep(true, true);
             }
         } else if (mCurrentStep == STEP_STOP) {
             for (final Stop stop : mLoadedStops) {
@@ -506,7 +659,7 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
             if (mSelectedStopId != null) {
                 mCurrentStep = STEP_DIRECTION;
                 clearSearchText();
-                renderCurrentStep(true);
+                renderCurrentStep(true, true);
             }
         } else {
             String directionLabel = option.getId();
@@ -543,7 +696,9 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
 
     private void clearSearchText() {
         if (mSearchEditText != null && mSearchEditText.getText() != null && mSearchEditText.getText().length() > 0) {
+            mSuppressSearchWatcher = true;
             mSearchEditText.setText("");
+            mSuppressSearchWatcher = false;
         }
     }
 }
