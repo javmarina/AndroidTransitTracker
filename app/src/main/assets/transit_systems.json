@@ -53,16 +53,17 @@
       "staticUrl": "https://crtm.maps.arcgis.com/sharing/rest/content/items/aaed26cc0ff64b0c947ac0bc3e033196/data"
     },
     {
-      "id": "MAD_INTER",
-      "name": "CRTM Interurbanos",
-      "city": "Madrid",
-      "staticUrl": "https://crtm.maps.arcgis.com/sharing/rest/content/items/885399f83408473c8d815e40c5e702b7/data"
-    },
-    {
       "id": "MAD_URB",
       "name": "CRTM Urbanos",
       "city": "Madrid",
       "staticUrl": "https://crtm.maps.arcgis.com/sharing/rest/content/items/357e63c2904f43aeb5d8a267a64346d8/data"
+    },
+    {
+      "id": "MAD_EMTF",
+      "name": "EMT Fuenlabrada",
+      "city": "Fuenlabrada",
+      "staticUrl": "https://api.control.optibus.co/opendata/v1/gtfs?uid=c-5cfcd2d1",
+      "realtimeUrl": "https://api.control.optibus.co/opendata/v1/gtfs-rt/trip-updates?uid=c-5cfcd2d1"
     },
     {
       "id": "VLC_EMT",
@@ -105,12 +106,6 @@
       "name": "Metro Sevilla",
       "city": "Sevilla",
       "staticUrl": "https://files.mobilitydatabase.org/mdb-2781/latest.zip"
-    },
-    {
-      "id": "AND_CTAN",
-      "name": "Consorcios Andalucía",
-      "city": "Andalucía",
-      "staticUrl": "https://api.ctan.es/v1/datos/UNIFICADO/gtfs.zip"
     },
     {
       "id": "AGP_EMT",
@@ -168,10 +163,178 @@
       "staticUrl": "https://files.mobilitydatabase.org/mdb-2822/latest.zip"
     },
     {
-      "id": "GVA_INTERBUS",
-      "name": "GVA Interbus",
-      "city": "Comunitat Valenciana",
-      "staticUrl": "https://gvinterbus.gva.es/estatico/gtfs.zip"
+      "id": "ODB_AUCORSA",
+      "name": "AUCORSA Córdoba",
+      "city": "Córdoba",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2713/latest.zip",
+      "realtimeUrl": "https://api.aucorsa.es/GTFSRTapi/api/tripupdate"
+    },
+    {
+      "id": "GRX_ROBER",
+      "name": "Autobús Urbano de Granada",
+      "city": "Granada",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2769/latest.zip"
+    },
+    {
+      "id": "GRX_METRO",
+      "name": "Metro de Granada",
+      "city": "Granada",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2784/latest.zip"
+    },
+    {
+      "id": "TFN_TITSA",
+      "name": "TITSA Tenerife",
+      "city": "Santa Cruz de Tenerife",
+      "staticUrl": "https://www.titsa.com/Google_transit.zip"
+    },
+    {
+      "id": "LLE_BUS",
+      "name": "Autobusos de Lleida",
+      "city": "Lleida",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2753/latest.zip"
+    },
+    {
+      "id": "TGN_EMT",
+      "name": "EMT Tarragona",
+      "city": "Tarragona",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2777/latest.zip"
+    },
+    {
+      "id": "MTR_BUS",
+      "name": "Mataró Bus",
+      "city": "Mataró",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2768/latest.zip"
+    },
+    {
+      "id": "GRO_TMG",
+      "name": "TMG Girona",
+      "city": "Girona",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2751/latest.zip"
+    },
+    {
+      "id": "CAS_TUCS",
+      "name": "TUCS Castelló",
+      "city": "Castelló de la Plana",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2771/latest.zip"
+    },
+    {
+      "id": "IBZ_TIB",
+      "name": "TIB Eivissa",
+      "city": "Eivissa",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2797/latest.zip"
+    },
+    {
+      "id": "VLL_AUVASA",
+      "name": "AUVASA Valladolid",
+      "city": "Valladolid",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2730/latest.zip"
+    },
+    {
+      "id": "RGS_SMYT",
+      "name": "Autobuses Urbanos de Burgos",
+      "city": "Burgos",
+      "staticUrl": "https://www.aytoburgos.es/GTFS/Google_transit.zip"
+    },
+    {
+      "id": "SLM_BUS",
+      "name": "Salamanca de Transportes",
+      "city": "Salamanca",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2823/latest.zip"
+    },
+    {
+      "id": "AVI_AVANZA",
+      "name": "AvilaBus",
+      "city": "Ávila",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2772/latest.zip"
+    },
+    {
+      "id": "TOL_UNAUTO",
+      "name": "UNAUTO Toledo",
+      "city": "Toledo",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2723/latest.zip"
+    },
+    {
+      "id": "CCS_VECTALIA",
+      "name": "Vectalia Cáceres",
+      "city": "Cáceres",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2714/latest.zip"
+    },
+    {
+      "id": "VGO_VITRASA",
+      "name": "Vitrasa Vigo",
+      "city": "Vigo",
+      "staticUrl": "https://datos.vigo.org/data/transporte/gtfs_vigo.zip"
+    },
+    {
+      "id": "LCG_TRANVIAS",
+      "name": "Tranvías de La Coruña",
+      "city": "A Coruña",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2767/latest.zip"
+    },
+    {
+      "id": "SCQ_TUSSA",
+      "name": "TUSSA Santiago",
+      "city": "Santiago de Compostela",
+      "staticUrl": "https://buses-compostela.github.io/gtfs.zip",
+      "realtimeUrl": "https://manueldeprada.com/stela-gtfs-rt/trip-updates.pb"
+    },
+    {
+      "id": "AST_CTA",
+      "name": "CTA Asturias",
+      "city": "Asturias",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2827/latest.zip"
+    },
+    {
+      "id": "BIO_METRO",
+      "name": "Metro Bilbao",
+      "city": "Bilbao",
+      "staticUrl": "https://opendata.euskadi.eus/transport/moveuskadi/metro_bilbao/gtfs_metro_bilbao.zip",
+      "realtimeUrl": "https://opendata.euskadi.eus/transport/moveuskadi/metro_bilbao/gtfsrt_metro_bilbao_trip_updates.pb"
+    },
+    {
+      "id": "EUS_EUSKOTREN",
+      "name": "Euskotren",
+      "city": "País Vasco",
+      "staticUrl": "https://opendata.euskadi.eus/transport/moveuskadi/euskotren/gtfs_euskotren.zip",
+      "realtimeUrl": "https://opendata.euskadi.eus/transport/moveuskadi/euskotren/gtfsrt_euskotren_trip_updates.pb"
+    },
+    {
+      "id": "BIO_BILBOBUS",
+      "name": "Bilbobus",
+      "city": "Bilbao",
+      "staticUrl": "https://opendata.euskadi.eus/transport/moveuskadi/bilbobus/gtfs_bilbobus.zip"
+    },
+    {
+      "id": "EAS_DBUS",
+      "name": "Dbus San Sebastián",
+      "city": "Donostia / San Sebastián",
+      "staticUrl": "https://opendata.euskadi.eus/transport/moveuskadi/dbus/gtfs_dbus.zip",
+      "realtimeUrl": "https://opendata.euskadi.eus/transport/moveuskadi/dbus/gtfsrt_dbus_trip_updates.pb"
+    },
+    {
+      "id": "VIT_TUVISA",
+      "name": "TUVISA Vitoria-Gasteiz",
+      "city": "Vitoria-Gasteiz",
+      "staticUrl": "https://opendata.euskadi.eus/transport/moveuskadi/tuvisa/gtfs_tuvisa.zip",
+      "realtimeUrl": "https://opendata.euskadi.eus/transport/moveuskadi/tuvisa/gtfsrt_tuvisa_trip_updates.pb"
+    },
+    {
+      "id": "BAR_KBUS",
+      "name": "Kbus Barakaldo",
+      "city": "Barakaldo",
+      "staticUrl": "https://opendata.euskadi.eus/transport/moveuskadi/kbus/gtfs_kbus.zip"
+    },
+    {
+      "id": "IRU_IRUNBUS",
+      "name": "Irunbus",
+      "city": "Irun",
+      "staticUrl": "https://opendata.euskadi.eus/transport/moveuskadi/irunbus/gtfs_irunbus.zip"
+    },
+    {
+      "id": "PNA_TCC",
+      "name": "TCC Pamplona",
+      "city": "Pamplona",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2719/latest.zip"
     }
   ]
 }
