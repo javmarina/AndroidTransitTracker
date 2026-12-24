@@ -35,6 +35,7 @@ import com.google.android.material.textfield.TextInputLayout;
 import com.javmarina.androidtransittracker.R;
 import com.javmarina.androidtransittracker.TransitViewModel;
 import com.javmarina.androidtransittracker.adapter.PickerOptionAdapter;
+import com.javmarina.androidtransittracker.data.TransitSystemRepository;
 import com.javmarina.androidtransittracker.model.Filter;
 import com.javmarina.androidtransittracker.model.TransitSystem;
 import com.javmarina.gtfs.model.Route;
@@ -83,7 +84,8 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
     private TextView mEmptyText;
 
     private int mCurrentStep = STEP_ROUTE;
-    private TransitSystem mSelectedSystem = TransitSystem.SYSTEMS[0];
+    @Nullable
+    private TransitSystem mSelectedSystem;
     @Nullable
     private String mSelectedRouteId;
     @Nullable
@@ -232,7 +234,9 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
     public void onSaveInstanceState(@NonNull final Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putInt(STATE_STEP, mCurrentStep);
-        outState.putString(STATE_SYSTEM_ID, mSelectedSystem.getId());
+        if (mSelectedSystem != null) {
+            outState.putString(STATE_SYSTEM_ID, mSelectedSystem.getId());
+        }
         outState.putString(STATE_ROUTE_ID, mSelectedRouteId);
         outState.putString(STATE_ROUTE_DISPLAY, mSelectedRouteDisplayName);
         outState.putString(STATE_ROUTE_COLOR, mSelectedRouteColor);
@@ -242,16 +246,19 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
     }
 
     private void restoreState(@Nullable final Bundle savedInstanceState) {
+        final List<TransitSystem> systems = TransitSystemRepository.getSystems(requireContext());
+        if (!systems.isEmpty()) {
+            mSelectedSystem = systems.get(0);
+        }
         if (savedInstanceState == null) {
             return;
         }
         mCurrentStep = savedInstanceState.getInt(STATE_STEP, STEP_ROUTE);
         final String systemId = savedInstanceState.getString(STATE_SYSTEM_ID);
         if (systemId != null) {
-            try {
-                mSelectedSystem = TransitSystem.getById(systemId);
-            } catch (final IllegalArgumentException ignored) {
-                mSelectedSystem = TransitSystem.SYSTEMS[0];
+            final TransitSystem restored = TransitSystemRepository.findById(requireContext(), systemId);
+            if (restored != null) {
+                mSelectedSystem = restored;
             }
         }
         mSelectedRouteId = savedInstanceState.getString(STATE_ROUTE_ID);
@@ -270,18 +277,18 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
 
     private void setupSystemChips() {
         mSystemChipGroup.removeAllViews();
-        for (final TransitSystem system : TransitSystem.SYSTEMS) {
+        for (final TransitSystem system : TransitSystemRepository.getSystems(requireContext())) {
             final Chip chip = new Chip(requireContext());
             chip.setId(View.generateViewId());
             chip.setText(system.getName());
             chip.setCheckable(true);
             chip.setCheckedIconVisible(false);
             chip.setTag(system.getId());
-            if (system.getId().equals(mSelectedSystem.getId())) {
+            if (mSelectedSystem != null && system.getId().equals(mSelectedSystem.getId())) {
                 chip.setChecked(true);
             }
             chip.setOnClickListener(v -> {
-                if (!system.getId().equals(mSelectedSystem.getId())) {
+                if (mSelectedSystem == null || !system.getId().equals(mSelectedSystem.getId())) {
                     mSelectedSystem = system;
                     mSelectedRouteId = null;
                     mSelectedRouteDisplayName = null;
@@ -333,7 +340,7 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
             mSelectionSummaryText.setVisibility(View.VISIBLE);
             mSelectionSummaryText.setText(getString(
                     R.string.selection_summary_line,
-                    mSelectedSystem.getName(),
+                    mSelectedSystem != null ? mSelectedSystem.getName() : "",
                     mSelectedRouteDisplayName != null ? mSelectedRouteDisplayName : ""
             ));
             mSearchInputLayout.setVisibility(View.VISIBLE);
@@ -343,7 +350,7 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
             mSelectionSummaryText.setVisibility(View.VISIBLE);
             mSelectionSummaryText.setText(getString(
                     R.string.selection_summary_station,
-                    mSelectedSystem.getName(),
+                    mSelectedSystem != null ? mSelectedSystem.getName() : "",
                     mSelectedRouteDisplayName != null ? mSelectedRouteDisplayName : "",
                     mSelectedStopName != null ? mSelectedStopName : ""
             ));
@@ -417,6 +424,9 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
     }
 
     private void loadRoutes() {
+        if (mSelectedSystem == null) {
+            return;
+        }
         final int generation = ++mRequestGeneration;
         scheduleLoading(getString(R.string.loading_opening_feed, mSelectedSystem.getName()), null);
         mViewModel.loadRoutesForSystem(
@@ -439,7 +449,7 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
     }
 
     private void loadStops() {
-        if (mSelectedRouteId == null) {
+        if (mSelectedSystem == null || mSelectedRouteId == null) {
             return;
         }
         final int generation = ++mRequestGeneration;
@@ -455,7 +465,7 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
     }
 
     private void loadDirections() {
-        if (mSelectedRouteId == null || mSelectedStopId == null) {
+        if (mSelectedSystem == null || mSelectedRouteId == null || mSelectedStopId == null) {
             return;
         }
         final int generation = ++mRequestGeneration;
@@ -669,7 +679,7 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
                     break;
                 }
             }
-            if (mSelectedRouteId != null && mSelectedStopId != null) {
+            if (mSelectedSystem != null && mSelectedRouteId != null && mSelectedStopId != null) {
                 final Filter filter = new Filter(
                         mSelectedSystem.getId(),
                         mSelectedStopId,

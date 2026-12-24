@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
 import com.javmarina.androidtransittracker.R;
+import com.javmarina.androidtransittracker.data.TransitSystemRepository;
 import com.javmarina.androidtransittracker.model.Filter;
 import com.javmarina.androidtransittracker.model.TransitSystem;
 import com.javmarina.androidtransittracker.util.RouteColorUtils;
@@ -98,12 +99,8 @@ public class TrackedFilterAdapter extends ListAdapter<Filter, TrackedFilterAdapt
         holder.routeBadge.setTextColor(RouteColorUtils.ensureAccessibleTextColor(rawTextColor, bgColor));
 
         holder.stationText.setText(filter.getStationName());
-        String systemDisplay = filter.getSystem();
-        try {
-            systemDisplay = TransitSystem.getById(filter.getSystem()).getName();
-        } catch (final IllegalArgumentException ignored) {
-            // Keep raw system id
-        }
+        final TransitSystem transitSystem = TransitSystemRepository.findById(context, filter.getSystem());
+        final String systemDisplay = transitSystem != null ? transitSystem.getName() : filter.getSystem();
         holder.subtitleText.setText(
                 context.getString(R.string.filter_subtitle, systemDisplay, filter.getDirectionName())
         );

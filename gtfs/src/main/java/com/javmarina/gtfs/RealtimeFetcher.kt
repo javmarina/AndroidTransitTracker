@@ -33,6 +33,7 @@ class DefaultRealtimeFetcher @JvmOverloads constructor(
             connectTimeout = connectTimeoutMs
             readTimeout = readTimeoutMs
             instanceFollowRedirects = true
+            setRequestProperty("User-Agent", USER_AGENT)
         }
         try {
             val status = connection.responseCode
@@ -47,6 +48,8 @@ class DefaultRealtimeFetcher @JvmOverloads constructor(
 
     companion object {
         const val DEFAULT_TIMEOUT_MS = 10_000
+        private const val USER_AGENT =
+            "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
     }
 }
 

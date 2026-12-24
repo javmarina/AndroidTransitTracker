@@ -7,7 +7,6 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 
 import com.javmarina.androidtransittracker.model.Filter;
-import com.javmarina.androidtransittracker.model.TransitSystem;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -33,10 +32,12 @@ public final class FilterStore {
     private static final String FIELD_ROUTE_COLOR = "routeColor";
     private static final String FIELD_ROUTE_TEXT_COLOR = "routeTextColor";
 
+    private final Context mAppContext;
     private final SharedPreferences mPrefs;
 
     public FilterStore(@NonNull final Context context) {
-        mPrefs = context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        mAppContext = context.getApplicationContext();
+        mPrefs = mAppContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
     }
 
     @NonNull
@@ -77,7 +78,7 @@ public final class FilterStore {
                 if (system.isEmpty() || station.isEmpty() || route.isEmpty() || direction.isEmpty()) {
                     continue;
                 }
-                if (!isKnownSystem(system)) {
+                if (!TransitSystemRepository.isKnownSystem(mAppContext, system)) {
                     continue;
                 }
                 final Filter filter = new Filter(
@@ -126,14 +127,5 @@ public final class FilterStore {
             }
         }
         mPrefs.edit().putString(KEY_FILTERS, array.toString()).apply();
-    }
-
-    private static boolean isKnownSystem(@NonNull final String systemId) {
-        for (final TransitSystem system : TransitSystem.SYSTEMS) {
-            if (system.getId().equals(systemId)) {
-                return true;
-            }
-        }
-        return false;
     }
 }

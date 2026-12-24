@@ -19,6 +19,7 @@ import androidx.lifecycle.MutableLiveData;
 import com.javmarina.androidtransittracker.data.FilterStore;
 import com.javmarina.androidtransittracker.data.GtfsDataRepository;
 import com.javmarina.androidtransittracker.data.ResolvingRealtimeFetcher;
+import com.javmarina.androidtransittracker.data.TransitSystemRepository;
 import com.javmarina.androidtransittracker.model.ArrivalInfo;
 import com.javmarina.androidtransittracker.model.Filter;
 import com.javmarina.androidtransittracker.model.TransitSystem;
@@ -40,6 +41,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -516,7 +518,8 @@ public class TransitViewModel extends AndroidViewModel {
                 .map(Filter::getSystem)
                 .collect(Collectors.toSet())
                 .stream()
-                .map(TransitSystem::getById)
+                .map(id -> TransitSystemRepository.findById(app, id))
+                .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
 
         for (final TransitSystem transitSystem : systems) {

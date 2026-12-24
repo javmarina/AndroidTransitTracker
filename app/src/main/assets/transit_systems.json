@@ -1,0 +1,177 @@
+{
+  "systems": [
+    {
+      "id": "FGC",
+      "name": "FGC",
+      "city": "Barcelona",
+      "staticUrl": "https://www.fgc.cat/google/google_transit.zip",
+      "realtimeUrl": "https://dadesobertes.fgc.cat/api/explore/v2.1/catalog/datasets/trip-updates-gtfs_realtime/records?limit=1"
+    },
+    {
+      "id": "TMB",
+      "name": "TMB",
+      "city": "Barcelona",
+      "assetPath": "tmb_gtfs.zip",
+      "staticUrl": "https://api.tmb.cat/v1/static/datasets/gtfs.zip?app_id=${TMB_APP_ID}&app_key=${TMB_APP_KEY}"
+    },
+    {
+      "id": "BCN_AMB",
+      "name": "AMB Barcelona",
+      "city": "Barcelona",
+      "staticUrl": "https://www.ambmobilitat.cat/OpenData/google_transit.zip",
+      "realtimeUrl": "https://www.ambmobilitat.cat/transit/trips-updates/trips.bin"
+    },
+    {
+      "id": "TBX",
+      "name": "Trambaix",
+      "city": "Barcelona",
+      "staticUrl": "https://opendata.tram.cat/GTFS/zip/TBX.zip"
+    },
+    {
+      "id": "TBS",
+      "name": "Trambesòs",
+      "city": "Barcelona",
+      "staticUrl": "https://opendata.tram.cat/GTFS/zip/TBS.zip"
+    },
+    {
+      "id": "RENFE",
+      "name": "Renfe Cercanías",
+      "city": "España",
+      "staticUrl": "https://ssl.renfe.com/ftransit/Fichero_CER_FOMENTO/fomento_transit.zip",
+      "realtimeUrl": "https://gtfsrt.renfe.com/trip_updates.pb"
+    },
+    {
+      "id": "MAD_EMT",
+      "name": "EMT Madrid",
+      "city": "Madrid",
+      "staticUrl": "https://crtm.maps.arcgis.com/sharing/rest/content/items/868df0e58fca47e79b942902dffd7da0/data"
+    },
+    {
+      "id": "MAD_ML",
+      "name": "Metro Ligero Madrid",
+      "city": "Madrid",
+      "staticUrl": "https://crtm.maps.arcgis.com/sharing/rest/content/items/aaed26cc0ff64b0c947ac0bc3e033196/data"
+    },
+    {
+      "id": "MAD_INTER",
+      "name": "CRTM Interurbanos",
+      "city": "Madrid",
+      "staticUrl": "https://crtm.maps.arcgis.com/sharing/rest/content/items/885399f83408473c8d815e40c5e702b7/data"
+    },
+    {
+      "id": "MAD_URB",
+      "name": "CRTM Urbanos",
+      "city": "Madrid",
+      "staticUrl": "https://crtm.maps.arcgis.com/sharing/rest/content/items/357e63c2904f43aeb5d8a267a64346d8/data"
+    },
+    {
+      "id": "VLC_EMT",
+      "name": "EMT València",
+      "city": "Valencia",
+      "staticUrl": "https://opendata.vlci.valencia.es/dataset/ab058cf8-ad3e-4d9c-ac89-0c6367ecf351/resource/c81b69e6-c082-44dc-acc6-66fc417b4e66/download/google_transit.zip"
+    },
+    {
+      "id": "VLC_METRO",
+      "name": "Metrovalencia",
+      "city": "Valencia",
+      "staticUrl": "https://www.metrovalencia.es/google_transit_feed/google_transit.zip"
+    },
+    {
+      "id": "VLC_METROBUS",
+      "name": "Metrobús València",
+      "city": "Valencia",
+      "staticUrl": "https://gateway.softoursistemas.com/auth/public/gtfs/atmv-publico/active"
+    },
+    {
+      "id": "ZGZ_AVANZA",
+      "name": "Avanza Zaragoza",
+      "city": "Zaragoza",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2773/latest.zip"
+    },
+    {
+      "id": "ZGZ_TRANVIA",
+      "name": "Tranvía Zaragoza",
+      "city": "Zaragoza",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2801/latest.zip"
+    },
+    {
+      "id": "SVQ_TUSSAM",
+      "name": "TUSSAM Sevilla",
+      "city": "Sevilla",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2770/latest.zip"
+    },
+    {
+      "id": "SVQ_METRO",
+      "name": "Metro Sevilla",
+      "city": "Sevilla",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2781/latest.zip"
+    },
+    {
+      "id": "AND_CTAN",
+      "name": "Consorcios Andalucía",
+      "city": "Andalucía",
+      "staticUrl": "https://api.ctan.es/v1/datos/UNIFICADO/gtfs.zip"
+    },
+    {
+      "id": "AGP_EMT",
+      "name": "EMT Málaga",
+      "city": "Málaga",
+      "staticUrl": "https://gtfs.emtmalaga.es/GTFS/google_transit.zip",
+      "realtimeUrl": "https://gtfs.emtmalaga.es/GTFSRTapi/api/tripupdate"
+    },
+    {
+      "id": "AGP_METRO",
+      "name": "Metro Málaga",
+      "city": "Málaga",
+      "staticUrl": "https://metromalaga.es/GTFS/GTFS_METRO_MALAGA.zip"
+    },
+    {
+      "id": "MUR_BUS",
+      "name": "Transportes Murcia",
+      "city": "Murcia",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2828/latest.zip"
+    },
+    {
+      "id": "MUR_TRANVIA",
+      "name": "Tranvía Murcia",
+      "city": "Murcia",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2729/latest.zip"
+    },
+    {
+      "id": "PMI_EMT",
+      "name": "EMT Palma",
+      "city": "Palma de Mallorca",
+      "staticUrl": "https://raw.githubusercontent.com/emtpalma/Open-Data/master/lineas-paradas-horarios-gtfs.zip"
+    },
+    {
+      "id": "PMI_TIB",
+      "name": "TIB Mallorca",
+      "city": "Palma de Mallorca",
+      "staticUrl": "https://www.tib.org/documents/20124/478141/ctm-mallorca-es.zip"
+    },
+    {
+      "id": "LPA_GUAGUAS",
+      "name": "Guaguas Las Palmas",
+      "city": "Las Palmas de Gran Canaria",
+      "staticUrl": "https://www.guaguas.com/transit/google_transit.zip"
+    },
+    {
+      "id": "ALC_TRAM",
+      "name": "TRAM d'Alacant",
+      "city": "Alicante",
+      "staticUrl": "https://www.tramalacant.es/google_transit_feed/google_transit.zip"
+    },
+    {
+      "id": "ALC_TAM",
+      "name": "Vectalia Alicante",
+      "city": "Alicante",
+      "staticUrl": "https://files.mobilitydatabase.org/mdb-2822/latest.zip"
+    },
+    {
+      "id": "GVA_INTERBUS",
+      "name": "GVA Interbus",
+      "city": "Comunitat Valenciana",
+      "staticUrl": "https://gvinterbus.gva.es/estatico/gtfs.zip"
+    }
+  ]
+}

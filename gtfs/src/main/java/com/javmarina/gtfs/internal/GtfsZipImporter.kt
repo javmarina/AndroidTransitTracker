@@ -714,7 +714,8 @@ internal class GtfsZipImporter(
         val name = entry.name
         if (name.startsWith("__MACOSX/") || name.contains("/__MACOSX/")) return null
         val base = name.substringAfterLast('/').lowercase()
-        return base.ifEmpty { null }
+        if (base.isEmpty() || base.startsWith("._")) return null
+        return base
     }
 
     companion object {
