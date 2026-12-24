@@ -13,7 +13,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 public final class FilterStore {
@@ -41,21 +40,9 @@ public final class FilterStore {
     }
 
     @NonNull
-    public static List<Filter> defaultFilters() {
-        return Arrays.asList(
-                new Filter("FGC", "RB2", "S1", "PC2", "Rubí", "S1", "Pl. Catalunya", null, null),
-                new Filter("FGC", "MN1", "S2", "PN1", "Mira-sol", "S2", "Sabadell Parc del Nord", null, null),
-                new Filter("TBX", "1101", "T1", "Bon Viatge", "Francesc Macià", "T1", "Bon Viatge", null, null),
-                new Filter("TMB", "Hospital Clínic", "L5", "Cornellà Centre", "Hospital Clínic", "L5", "Cornellà Centre", null, null)
-        );
-    }
-
-    @NonNull
     public List<Filter> loadFilters() {
         if (!mPrefs.contains(KEY_FILTERS)) {
-            final List<Filter> defaults = new ArrayList<>(defaultFilters());
-            saveFilters(defaults);
-            return defaults;
+            return new ArrayList<>();
         }
 
         final String raw = mPrefs.getString(KEY_FILTERS, null);
@@ -97,8 +84,8 @@ public final class FilterStore {
                 }
             }
         } catch (final JSONException e) {
-            Log.e(TAG, "Failed to parse stored filters, falling back to defaults", e);
-            return new ArrayList<>(defaultFilters());
+            Log.e(TAG, "Failed to parse stored filters", e);
+            return new ArrayList<>();
         }
         return result;
     }

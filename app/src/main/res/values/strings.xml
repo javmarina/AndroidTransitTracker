@@ -47,6 +47,18 @@
     <string name="filter_subtitle">%1$s · → %2$s</string>
     <string name="selection_summary_line">%1$s · %2$s</string>
     <string name="selection_summary_station">%1$s · %2$s · %3$s</string>
+    <string name="no_transit_systems_selected">No transit systems selected</string>
+    <string name="no_transit_systems_subtitle">Choose the transit systems you use to browse their lines and stations.</string>
+    <string name="add_transit_systems">Add transit systems</string>
+    <string name="manage_transit_systems">Manage transit systems</string>
+    <string name="transit_systems_title">Transit systems</string>
+    <string name="search_transit_systems_hint">Search by name or city</string>
+    <string name="save_action">Save</string>
+    <string name="close_action">Close</string>
+    <plurals name="selected_systems_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
 
     <plurals name="a11y_hours">
         <item quantity="one">%1$d hour</item>

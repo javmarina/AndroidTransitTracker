@@ -19,6 +19,7 @@ import androidx.lifecycle.MutableLiveData;
 import com.javmarina.androidtransittracker.data.FilterStore;
 import com.javmarina.androidtransittracker.data.GtfsDataRepository;
 import com.javmarina.androidtransittracker.data.ResolvingRealtimeFetcher;
+import com.javmarina.androidtransittracker.data.SelectedSystemsStore;
 import com.javmarina.androidtransittracker.data.TransitSystemRepository;
 import com.javmarina.androidtransittracker.model.ArrivalInfo;
 import com.javmarina.androidtransittracker.model.Filter;
@@ -134,8 +135,10 @@ public class TransitViewModel extends AndroidViewModel {
     }
 
     private final FilterStore mFilterStore;
+    private final SelectedSystemsStore mSelectedSystemsStore;
     private final List<Filter> mFilters;
     private final MutableLiveData<List<Filter>> mFiltersLiveData;
+    private final MutableLiveData<List<TransitSystem>> mSelectedSystemsLiveData;
     private final MutableLiveData<UiState> mUiState;
     private final MutableLiveData<String> mErrorMessage = new MutableLiveData<>();
 
@@ -174,8 +177,10 @@ public class TransitViewModel extends AndroidViewModel {
     public TransitViewModel(@NonNull final Application application) {
         super(application);
         mFilterStore = new FilterStore(application);
+        mSelectedSystemsStore = new SelectedSystemsStore(application);
         mFilters = new ArrayList<>(mFilterStore.loadFilters());
         mFiltersLiveData = new MutableLiveData<>(Collections.unmodifiableList(new ArrayList<>(mFilters)));
+        mSelectedSystemsLiveData = new MutableLiveData<>(resolveSystems(application, mSelectedSystemsStore.loadSelectedSystemIds()));
         final boolean hasFilters = !mFilters.isEmpty();
         mUiState = new MutableLiveData<>(
                 new UiState(
@@ -197,6 +202,42 @@ public class TransitViewModel extends AndroidViewModel {
     @NonNull
     public LiveData<List<Filter>> getFilters() {
         return mFiltersLiveData;
+    }
+
+    @NonNull
+    public LiveData<List<TransitSystem>> getSelectedSystems() {
+        return mSelectedSystemsLiveData;
+    }
+
+    @NonNull
+    public List<TransitSystem> getAllTransitSystems() {
+        return TransitSystemRepository.getSystems(getApplication());
+    }
+
+    public void setSelectedSystemIds(@NonNull final List<String> systemIds) {
+        mSelectedSystemsStore.saveSelectedSystemIds(systemIds);
+        mSelectedSystemsLiveData.setValue(resolveSystems(getApplication(), systemIds));
+    }
+
+    public void reloadSelectedSystems() {
+        mSelectedSystemsLiveData.setValue(
+                resolveSystems(getApplication(), mSelectedSystemsStore.loadSelectedSystemIds())
+        );
+    }
+
+    @NonNull
+    private static List<TransitSystem> resolveSystems(
+            @NonNull final Application application,
+            @NonNull final List<String> systemIds
+    ) {
+        final List<TransitSystem> resolved = new ArrayList<>(systemIds.size());
+        for (final String id : systemIds) {
+            final TransitSystem system = TransitSystemRepository.findById(application, id);
+            if (system != null && !resolved.contains(system)) {
+                resolved.add(system);
+            }
+        }
+        return Collections.unmodifiableList(resolved);
     }
 
     @NonNull

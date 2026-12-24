@@ -40,7 +40,7 @@ public final class TransitSystemRepository {
     private static final String FIELD_STATIC_URL = "staticUrl";
     private static final String FIELD_REALTIME_URL = "realtimeUrl";
 
-    private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\$\\{([^}]+)}");
+    private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\$\\{([^\\}]+)\\}");
 
     private static final class LoadedConfig {
         final List<TransitSystem> systems;

@@ -20,4 +20,8 @@
     <dimen name="destination_text_size">24sp</dimen>
     <dimen name="time_text_size">52sp</dimen>
     <dimen name="live_icon_size">52dp</dimen>
+
+    <integer name="system_picker_span_count">3</integer>
+    <dimen name="picker_horizontal_padding">32dp</dimen>
+    <dimen name="picker_list_height">440dp</dimen>
 </resources>
