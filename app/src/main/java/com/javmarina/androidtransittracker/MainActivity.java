@@ -1,10 +1,12 @@
 package com.javmarina.androidtransittracker;
 
 import android.content.res.Configuration;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
@@ -33,6 +35,8 @@ import java.util.List;
 public class MainActivity extends AppCompatActivity {
 
     private static final long UI_TICK_INTERVAL_MS = 15_000L;
+    private static final long FAB_HIDE_AFTER_BARS_MS = 1_500L;
+    private static final long LEGACY_BARS_AUTO_HIDE_MS = 4_000L;
 
     private View mRootView;
     private RecyclerView mRecyclerView;
@@ -43,10 +47,23 @@ public class MainActivity extends AppCompatActivity {
     private TextView mLoadingTitleText;
     private TextView mLoadingDetailText;
     private FloatingActionButton mManageStationsFab;
+    private int mFabBaseMarginBottom;
+    private int mFabBaseMarginEnd;
     private ArrivalInfoAdapter mAdapter;
     private TransitViewModel mViewModel;
 
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mHideFabRunnable = () -> {
+        if (!isFinishing() && !isDestroyed() && !isInMultiWindowMode()) {
+            mManageStationsFab.hide();
+        }
+    };
+    private final Runnable mLegacyRehideBarsRunnable = () -> {
+        if (!isFinishing() && !isDestroyed() && !isInMultiWindowMode()) {
+            updateSystemBarsVisibility(false);
+            mManageStationsFab.hide();
+        }
+    };
     private final Runnable mUiTickRunnable = new Runnable() {
         @Override
         public void run() {
@@ -66,16 +83,6 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         mRootView = findViewById(R.id.main);
-        ViewCompat.setOnApplyWindowInsetsListener(mRootView, (view, windowInsets) -> {
-            final int insetTypes = isInMultiWindowMode()
-                    ? WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
-                    : WindowInsetsCompat.Type.displayCutout();
-            final Insets insets = windowInsets.getInsets(insetTypes);
-            view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
-            return WindowInsetsCompat.CONSUMED;
-        });
-        updateSystemBarsVisibility(isInMultiWindowMode());
-
         mRecyclerView = findViewById(R.id.recyclerView);
         mEmptyStateContainer = findViewById(R.id.emptyStateContainer);
         mEmptyView = findViewById(R.id.emptyView);
@@ -85,20 +92,58 @@ public class MainActivity extends AppCompatActivity {
         mLoadingDetailText = findViewById(R.id.loadingDetailText);
         mManageStationsFab = findViewById(R.id.manageStationsFab);
 
+        final ViewGroup.MarginLayoutParams fabLp =
+                (ViewGroup.MarginLayoutParams) mManageStationsFab.getLayoutParams();
+        mFabBaseMarginBottom = fabLp.bottomMargin;
+        mFabBaseMarginEnd = fabLp.getMarginEnd();
+
+        ViewCompat.setOnApplyWindowInsetsListener(mRootView, (view, windowInsets) -> {
+            final boolean inMultiWindow = isInMultiWindowMode();
+            final int insetTypes = inMultiWindow
+                    ? WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                    : WindowInsetsCompat.Type.displayCutout();
+            final Insets insets = windowInsets.getInsets(insetTypes);
+            view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+
+            final Insets barInsets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+            updateFabMargins(inMultiWindow ? 0 : barInsets.bottom, inMultiWindow ? 0 : barInsets.right);
+
+            final boolean barsVisible =
+                    windowInsets.isVisible(WindowInsetsCompat.Type.statusBars())
+                            || windowInsets.isVisible(WindowInsetsCompat.Type.navigationBars());
+            onSystemBarsVisibilityChanged(barsVisible, inMultiWindow);
+            return WindowInsetsCompat.CONSUMED;
+        });
+        setupLegacySystemUiListener();
+        updateSystemBarsVisibility(isInMultiWindowMode());
+        if (isInMultiWindowMode()) {
+            mManageStationsFab.show();
+        } else {
+            mManageStationsFab.hide();
+        }
+
         mRecyclerView.setLayoutManager(new LinearLayoutManager(this));
         mAdapter = new ArrivalInfoAdapter();
         mRecyclerView.setAdapter(mAdapter);
 
         mAddStationEmptyButton.setOnClickListener(v -> showAddStationSheet());
-        mManageStationsFab.setOnClickListener(v -> showStationManagerSheet());
+        mManageStationsFab.setOnClickListener(v -> {
+            if (!isInMultiWindowMode()) {
+                mMainHandler.removeCallbacks(mHideFabRunnable);
+                mManageStationsFab.hide();
+            }
+            showStationManagerSheet();
+        });
 
         mViewModel = new ViewModelProvider(this).get(TransitViewModel.class);
         mViewModel.getUiState().observe(this, this::renderUiState);
         mViewModel.getErrorMessage().observe(this, errorMessage -> {
             if (errorMessage != null) {
-                Snackbar.make(mRootView, errorMessage, Snackbar.LENGTH_LONG)
-                        .setAnchorView(mManageStationsFab)
-                        .show();
+                final Snackbar snackbar = Snackbar.make(mRootView, errorMessage, Snackbar.LENGTH_LONG);
+                if (mManageStationsFab.getVisibility() == View.VISIBLE) {
+                    snackbar.setAnchorView(mManageStationsFab);
+                }
+                snackbar.show();
                 mViewModel.clearErrorMessage();
             }
         });
@@ -123,13 +168,21 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         mMainHandler.removeCallbacks(mUiTickRunnable);
+        mMainHandler.removeCallbacks(mHideFabRunnable);
+        mMainHandler.removeCallbacks(mLegacyRehideBarsRunnable);
     }
 
     @Override
     public void onWindowFocusChanged(final boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
-            updateSystemBarsVisibility(isInMultiWindowMode());
+            final boolean inMultiWindow = isInMultiWindowMode();
+            updateSystemBarsVisibility(inMultiWindow);
+            if (!inMultiWindow) {
+                mMainHandler.removeCallbacks(mHideFabRunnable);
+                mMainHandler.removeCallbacks(mLegacyRehideBarsRunnable);
+                mManageStationsFab.hide();
+            }
         }
     }
 
@@ -140,6 +193,13 @@ public class MainActivity extends AppCompatActivity {
     ) {
         super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig);
         updateSystemBarsVisibility(isInMultiWindowMode);
+        if (isInMultiWindowMode) {
+            mMainHandler.removeCallbacks(mHideFabRunnable);
+            mMainHandler.removeCallbacks(mLegacyRehideBarsRunnable);
+            mManageStationsFab.show();
+        } else {
+            mManageStationsFab.hide();
+        }
     }
 
     private void updateSystemBarsVisibility(final boolean inMultiWindow) {
@@ -148,10 +208,57 @@ public class MainActivity extends AppCompatActivity {
         if (inMultiWindow) {
             controller.show(WindowInsetsCompat.Type.systemBars());
         } else {
-            controller.setSystemBarsBehavior(
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            );
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                controller.setSystemBarsBehavior(
+                        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                );
+            } else {
+                controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_DEFAULT);
+            }
             controller.hide(WindowInsetsCompat.Type.systemBars());
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void setupLegacySystemUiListener() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return;
+        }
+        getWindow().getDecorView().setOnSystemUiVisibilityChangeListener(visibility -> {
+            final boolean barsVisible = (visibility & View.SYSTEM_UI_FLAG_FULLSCREEN) == 0;
+            onSystemBarsVisibilityChanged(barsVisible, isInMultiWindowMode());
+        });
+    }
+
+    private void onSystemBarsVisibilityChanged(final boolean barsVisible, final boolean inMultiWindow) {
+        if (inMultiWindow) {
+            mMainHandler.removeCallbacks(mHideFabRunnable);
+            mMainHandler.removeCallbacks(mLegacyRehideBarsRunnable);
+            mManageStationsFab.show();
+            return;
+        }
+        if (barsVisible) {
+            mMainHandler.removeCallbacks(mHideFabRunnable);
+            mManageStationsFab.show();
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                mMainHandler.removeCallbacks(mLegacyRehideBarsRunnable);
+                mMainHandler.postDelayed(mLegacyRehideBarsRunnable, LEGACY_BARS_AUTO_HIDE_MS);
+            }
+        } else if (mManageStationsFab.getVisibility() == View.VISIBLE) {
+            mMainHandler.removeCallbacks(mHideFabRunnable);
+            mMainHandler.postDelayed(mHideFabRunnable, FAB_HIDE_AFTER_BARS_MS);
+        }
+    }
+
+    private void updateFabMargins(final int extraBottom, final int extraEnd) {
+        final ViewGroup.MarginLayoutParams lp =
+                (ViewGroup.MarginLayoutParams) mManageStationsFab.getLayoutParams();
+        final int targetBottom = mFabBaseMarginBottom + extraBottom;
+        final int targetEnd = mFabBaseMarginEnd + extraEnd;
+        if (lp.bottomMargin != targetBottom || lp.getMarginEnd() != targetEnd) {
+            lp.bottomMargin = targetBottom;
+            lp.setMarginEnd(targetEnd);
+            mManageStationsFab.setLayoutParams(lp);
         }
     }
 

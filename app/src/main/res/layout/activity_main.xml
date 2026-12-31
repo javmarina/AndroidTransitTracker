@@ -16,7 +16,7 @@
         android:paddingStart="@dimen/list_horizontal_padding"
         android:paddingTop="@dimen/list_vertical_padding"
         android:paddingEnd="@dimen/list_horizontal_padding"
-        android:paddingBottom="88dp"
+        android:paddingBottom="@dimen/list_vertical_padding"
         android:scrollbars="vertical"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
@@ -114,8 +114,10 @@
         android:layout_height="wrap_content"
         android:layout_margin="20dp"
         android:contentDescription="@string/manage_stations"
+        android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:srcCompat="@drawable/ic_tune" />
+        app:srcCompat="@drawable/ic_tune"
+        tools:visibility="visible" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
