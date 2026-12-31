@@ -7,8 +7,10 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.format.DateFormat;
+import android.view.RoundedCorner;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
@@ -58,6 +60,11 @@ public class MainActivity extends AppCompatActivity {
     private TextView mLoadingTitleText;
     private TextView mLoadingDetailText;
     private View mStatusFooterDivider;
+    private View mStatusFooter;
+    private int mStatusFooterBasePaddingStart;
+    private int mStatusFooterBasePaddingTop;
+    private int mStatusFooterBasePaddingEnd;
+    private int mStatusFooterBasePaddingBottom;
     private View mStatusDotView;
     private GradientDrawable mStatusDotDrawable;
     private TextView mStatusTextView;
@@ -112,6 +119,11 @@ public class MainActivity extends AppCompatActivity {
         mLoadingTitleText = findViewById(R.id.loadingTitleText);
         mLoadingDetailText = findViewById(R.id.loadingDetailText);
         mStatusFooterDivider = findViewById(R.id.statusFooterDivider);
+        mStatusFooter = findViewById(R.id.statusFooter);
+        mStatusFooterBasePaddingStart = mStatusFooter.getPaddingStart();
+        mStatusFooterBasePaddingTop = mStatusFooter.getPaddingTop();
+        mStatusFooterBasePaddingEnd = mStatusFooter.getPaddingEnd();
+        mStatusFooterBasePaddingBottom = mStatusFooter.getPaddingBottom();
         mStatusDotView = findViewById(R.id.statusDotView);
         mStatusTextView = findViewById(R.id.statusTextView);
         mClockTextView = findViewById(R.id.clockTextView);
@@ -137,6 +149,7 @@ public class MainActivity extends AppCompatActivity {
                     : WindowInsetsCompat.Type.displayCutout();
             final Insets insets = windowInsets.getInsets(insetTypes);
             view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+            updateStatusFooterPadding(windowInsets, insets);
 
             final Insets barInsets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
             updateFabMargins(inMultiWindow ? 0 : barInsets.bottom, inMultiWindow ? 0 : barInsets.right);
@@ -289,6 +302,85 @@ public class MainActivity extends AppCompatActivity {
             mMainHandler.removeCallbacks(mHideFabRunnable);
             mMainHandler.postDelayed(mHideFabRunnable, FAB_HIDE_AFTER_BARS_MS);
         }
+    }
+
+    private void updateStatusFooterPadding(
+            @NonNull final WindowInsetsCompat windowInsets,
+            @NonNull final Insets rootInsets
+    ) {
+        int cornerBottomInset = 0;
+        RoundedCorner bottomLeft = null;
+        RoundedCorner bottomRight = null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            final WindowInsets platformInsets = windowInsets.toWindowInsets();
+            if (platformInsets != null) {
+                bottomLeft = platformInsets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT);
+                bottomRight = platformInsets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT);
+                cornerBottomInset = Math.max(
+                        computeCornerSafeInset(bottomLeft),
+                        computeCornerSafeInset(bottomRight)
+                );
+            }
+        }
+
+        final int extraBottom = Math.max(0, cornerBottomInset - rootInsets.bottom);
+        final int targetBottom = mStatusFooterBasePaddingBottom + extraBottom;
+        final int effectiveBottom = rootInsets.bottom + targetBottom;
+
+        final int leftCornerInset = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                ? Math.max(0, computeCornerHorizontalInset(bottomLeft, effectiveBottom) - rootInsets.left)
+                : 0;
+        final int rightCornerInset = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                ? Math.max(0, computeCornerHorizontalInset(bottomRight, effectiveBottom) - rootInsets.right)
+                : 0;
+
+        final boolean isRtl = mStatusFooter.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        final int targetStart = Math.max(
+                mStatusFooterBasePaddingStart,
+                isRtl ? rightCornerInset : leftCornerInset
+        );
+        final int targetEnd = Math.max(
+                mStatusFooterBasePaddingEnd,
+                isRtl ? leftCornerInset : rightCornerInset
+        );
+
+        if (mStatusFooter.getPaddingStart() != targetStart
+                || mStatusFooter.getPaddingTop() != mStatusFooterBasePaddingTop
+                || mStatusFooter.getPaddingEnd() != targetEnd
+                || mStatusFooter.getPaddingBottom() != targetBottom) {
+            mStatusFooter.setPaddingRelative(
+                    targetStart,
+                    mStatusFooterBasePaddingTop,
+                    targetEnd,
+                    targetBottom
+            );
+        }
+    }
+
+    private static int computeCornerSafeInset(@Nullable final RoundedCorner corner) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || corner == null) {
+            return 0;
+        }
+        final int radius = corner.getRadius();
+        if (radius <= 0) {
+            return 0;
+        }
+        return (int) Math.ceil(radius * (1.0 - Math.sqrt(0.5)));
+    }
+
+    private static int computeCornerHorizontalInset(
+            @Nullable final RoundedCorner corner,
+            final int verticalOffsetPx
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || corner == null) {
+            return 0;
+        }
+        final int radius = corner.getRadius();
+        if (radius <= 0 || verticalOffsetPx >= radius) {
+            return 0;
+        }
+        final double dy = radius - verticalOffsetPx;
+        return (int) Math.ceil(radius - Math.sqrt((double) radius * radius - dy * dy));
     }
 
     private void updateFabMargins(final int extraBottom, final int extraEnd) {
