@@ -37,3 +37,14 @@ local.properties
 .DS_Store
 Thumbs.db
 
+# Signing and credentials
+*.p12
+*.pfx
+*.pepk
+*.pem
+*.key
+.env
+.env.*
+google-services.json
+keystore.properties
+signing.properties
