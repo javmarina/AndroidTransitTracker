@@ -81,4 +81,16 @@
     <string name="a11y_arrival_departed">Línea %1$s en %2$s dirección %3$s, ha salido</string>
     <string name="a11y_arrival_departed_live">Línea %1$s en %2$s dirección %3$s, ha salido, en tiempo real</string>
     <string name="a11y_next_arrivals">%1$s. Siguientes en %2$s</string>
+
+    <string name="status_updating">Actualizando…</string>
+    <string name="status_updated_just_now">Actualizado ahora</string>
+    <string name="status_updated_ago">Actualizado %1$s</string>
+    <string name="status_offline">Sin conexión</string>
+    <string name="status_offline_ago">Sin conexión · %1$s</string>
+    <string name="status_update_error">Error al actualizar</string>
+    <string name="status_update_error_ago">Error al actualizar · %1$s</string>
+    <string name="status_schedule_expired">Horario caducado</string>
+    <string name="status_schedule_expired_ago">Horario caducado · %1$s</string>
+    <string name="time_ago_minutes">hace %1$dmin</string>
+    <string name="time_ago_hours">hace %1$dh</string>
 </resources>

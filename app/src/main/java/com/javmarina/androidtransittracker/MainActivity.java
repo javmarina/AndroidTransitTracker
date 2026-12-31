@@ -1,18 +1,22 @@
 package com.javmarina.androidtransittracker;
 
 import android.content.res.Configuration;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.format.DateFormat;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -23,6 +27,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.snackbar.Snackbar;
 import com.javmarina.androidtransittracker.adapter.ArrivalInfoAdapter;
@@ -30,6 +35,8 @@ import com.javmarina.androidtransittracker.model.ArrivalInfo;
 import com.javmarina.androidtransittracker.ui.AddStationBottomSheet;
 import com.javmarina.androidtransittracker.ui.StationManagerBottomSheet;
 
+import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
@@ -46,11 +53,20 @@ public class MainActivity extends AppCompatActivity {
     private View mLoadingStateContainer;
     private TextView mLoadingTitleText;
     private TextView mLoadingDetailText;
+    private View mStatusFooterDivider;
+    private View mStatusDotView;
+    private GradientDrawable mStatusDotDrawable;
+    private TextView mStatusTextView;
+    private TextView mClockTextView;
+    @ColorInt
+    private int mDefaultStatusTextColor;
     private FloatingActionButton mManageStationsFab;
     private int mFabBaseMarginBottom;
     private int mFabBaseMarginEnd;
     private ArrivalInfoAdapter mAdapter;
     private TransitViewModel mViewModel;
+    @Nullable
+    private TransitViewModel.UiState mLastUiState;
 
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private final Runnable mHideFabRunnable = () -> {
@@ -72,6 +88,7 @@ public class MainActivity extends AppCompatActivity {
             }
             mViewModel.pruneExpiredArrivals();
             mAdapter.refreshRemainingTimes();
+            updateStatusFooter();
             mMainHandler.postDelayed(this, UI_TICK_INTERVAL_MS);
         }
     };
@@ -90,7 +107,19 @@ public class MainActivity extends AppCompatActivity {
         mLoadingStateContainer = findViewById(R.id.loadingStateContainer);
         mLoadingTitleText = findViewById(R.id.loadingTitleText);
         mLoadingDetailText = findViewById(R.id.loadingDetailText);
+        mStatusFooterDivider = findViewById(R.id.statusFooterDivider);
+        mStatusDotView = findViewById(R.id.statusDotView);
+        mStatusTextView = findViewById(R.id.statusTextView);
+        mClockTextView = findViewById(R.id.clockTextView);
         mManageStationsFab = findViewById(R.id.manageStationsFab);
+
+        mStatusDotDrawable = new GradientDrawable();
+        mStatusDotDrawable.setShape(GradientDrawable.OVAL);
+        mStatusDotView.setBackground(mStatusDotDrawable);
+        mDefaultStatusTextColor = MaterialColors.getColor(
+                mStatusTextView,
+                com.google.android.material.R.attr.colorOnSurfaceVariant
+        );
 
         final ViewGroup.MarginLayoutParams fabLp =
                 (ViewGroup.MarginLayoutParams) mManageStationsFab.getLayoutParams();
@@ -140,19 +169,23 @@ public class MainActivity extends AppCompatActivity {
         mViewModel.getErrorMessage().observe(this, errorMessage -> {
             if (errorMessage != null) {
                 final Snackbar snackbar = Snackbar.make(mRootView, errorMessage, Snackbar.LENGTH_LONG);
-                if (mManageStationsFab.getVisibility() == View.VISIBLE) {
-                    snackbar.setAnchorView(mManageStationsFab);
-                }
+                snackbar.setAnchorView(
+                        mManageStationsFab.getVisibility() == View.VISIBLE
+                                ? mManageStationsFab
+                                : mStatusFooterDivider
+                );
                 snackbar.show();
                 mViewModel.clearErrorMessage();
             }
         });
+        updateStatusFooter();
     }
 
     @Override
     protected void onStart() {
         super.onStart();
         mViewModel.startUpdates();
+        updateStatusFooter();
         mMainHandler.removeCallbacks(mUiTickRunnable);
         mMainHandler.postDelayed(mUiTickRunnable, UI_TICK_INTERVAL_MS);
     }
@@ -281,6 +314,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void renderUiState(@NonNull final TransitViewModel.UiState state) {
+        mLastUiState = state;
+        updateStatusFooter();
         final List<ArrivalInfo> arrivals = state.getArrivals();
         mAdapter.submitList(arrivals, mAdapter::refreshRemainingTimes);
         if (arrivals.isEmpty()) {
@@ -315,5 +350,68 @@ public class MainActivity extends AppCompatActivity {
             mEmptyStateContainer.setVisibility(View.GONE);
             mRecyclerView.setVisibility(View.VISIBLE);
         }
+    }
+
+    private void updateStatusFooter() {
+        mClockTextView.setText(DateFormat.getTimeFormat(this).format(new Date()));
+
+        final TransitViewModel.UiState state = mLastUiState;
+        if (state == null || !state.hasFilters()) {
+            mStatusDotView.setVisibility(View.GONE);
+            mStatusTextView.setText(R.string.no_stations_configured);
+            mStatusTextView.setTextColor(mDefaultStatusTextColor);
+            return;
+        }
+
+        mStatusDotView.setVisibility(View.VISIBLE);
+        final long lastUpdated = state.getLastUpdatedEpochSeconds();
+        final String relativeAge = lastUpdated > 0 ? formatRelativeAge(lastUpdated) : null;
+
+        if (state.isOffline()) {
+            mStatusDotDrawable.setColor(ContextCompat.getColor(this, R.color.urgency_imminent_accent));
+            mStatusTextView.setTextColor(ContextCompat.getColor(this, R.color.urgency_imminent_text));
+            mStatusTextView.setText(relativeAge != null
+                    ? getString(R.string.status_offline_ago, relativeAge)
+                    : getString(R.string.status_offline));
+        } else if (state.hasError()) {
+            mStatusDotDrawable.setColor(ContextCompat.getColor(this, R.color.urgency_imminent_accent));
+            mStatusTextView.setTextColor(ContextCompat.getColor(this, R.color.urgency_imminent_text));
+            mStatusTextView.setText(relativeAge != null
+                    ? getString(R.string.status_update_error_ago, relativeAge)
+                    : getString(R.string.status_update_error));
+        } else if (state.hasExpiredFeed()) {
+            mStatusDotDrawable.setColor(ContextCompat.getColor(this, R.color.urgency_soon_accent));
+            mStatusTextView.setTextColor(ContextCompat.getColor(this, R.color.urgency_soon_text));
+            mStatusTextView.setText(relativeAge != null
+                    ? getString(R.string.status_schedule_expired_ago, relativeAge)
+                    : getString(R.string.status_schedule_expired));
+        } else if (lastUpdated > 0) {
+            mStatusDotDrawable.setColor(ContextCompat.getColor(this, R.color.live_indicator_tint));
+            mStatusTextView.setTextColor(mDefaultStatusTextColor);
+            final long elapsedSeconds = Math.max(0L, Instant.now().getEpochSecond() - lastUpdated);
+            if (elapsedSeconds < 60L) {
+                mStatusTextView.setText(R.string.status_updated_just_now);
+            } else {
+                mStatusTextView.setText(getString(R.string.status_updated_ago, relativeAge));
+            }
+        } else {
+            mStatusDotDrawable.setColor(mDefaultStatusTextColor);
+            mStatusTextView.setTextColor(mDefaultStatusTextColor);
+            mStatusTextView.setText(R.string.status_updating);
+        }
+    }
+
+    @NonNull
+    private String formatRelativeAge(final long epochSeconds) {
+        final long elapsedSeconds = Math.max(0L, Instant.now().getEpochSecond() - epochSeconds);
+        final long minutes = elapsedSeconds / 60L;
+        if (minutes < 1L) {
+            return getString(R.string.status_updated_just_now);
+        }
+        if (minutes < 60L) {
+            return getString(R.string.time_ago_minutes, (int) minutes);
+        }
+        final int hours = (int) (minutes / 60L);
+        return getString(R.string.time_ago_hours, hours);
     }
 }

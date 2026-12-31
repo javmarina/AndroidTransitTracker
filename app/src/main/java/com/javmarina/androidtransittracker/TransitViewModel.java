@@ -3,6 +3,7 @@ package com.javmarina.androidtransittracker;
 import android.app.Application;
 import android.net.ConnectivityManager;
 import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -29,12 +30,15 @@ import com.javmarina.gtfs.RealtimeSnapshot;
 import com.javmarina.gtfs.model.Arrival;
 import com.javmarina.gtfs.model.ArrivalQuery;
 import com.javmarina.gtfs.model.DirectionOption;
+import com.javmarina.gtfs.model.FeedMetadata;
 import com.javmarina.gtfs.model.ImportStage;
 import com.javmarina.gtfs.model.Route;
 import com.javmarina.gtfs.model.Stop;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -70,19 +74,31 @@ public class TransitViewModel extends AndroidViewModel {
         private final String loadingTitle;
         @Nullable
         private final String loadingDetail;
+        private final long lastUpdatedEpochSeconds;
+        private final boolean offline;
+        private final boolean hasError;
+        private final boolean hasExpiredFeed;
 
         public UiState(
                 @NonNull final List<ArrivalInfo> arrivals,
                 final boolean loading,
                 final boolean hasFilters,
                 @Nullable final String loadingTitle,
-                @Nullable final String loadingDetail
+                @Nullable final String loadingDetail,
+                final long lastUpdatedEpochSeconds,
+                final boolean offline,
+                final boolean hasError,
+                final boolean hasExpiredFeed
         ) {
             this.arrivals = Collections.unmodifiableList(new ArrayList<>(arrivals));
             this.loading = loading;
             this.hasFilters = hasFilters;
             this.loadingTitle = loadingTitle;
             this.loadingDetail = loadingDetail;
+            this.lastUpdatedEpochSeconds = lastUpdatedEpochSeconds;
+            this.offline = offline;
+            this.hasError = hasError;
+            this.hasExpiredFeed = hasExpiredFeed;
         }
 
         @NonNull
@@ -106,6 +122,22 @@ public class TransitViewModel extends AndroidViewModel {
         @Nullable
         public String getLoadingDetail() {
             return loadingDetail;
+        }
+
+        public long getLastUpdatedEpochSeconds() {
+            return lastUpdatedEpochSeconds;
+        }
+
+        public boolean isOffline() {
+            return offline;
+        }
+
+        public boolean hasError() {
+            return hasError;
+        }
+
+        public boolean hasExpiredFeed() {
+            return hasExpiredFeed;
         }
     }
 
@@ -151,7 +183,10 @@ public class TransitViewModel extends AndroidViewModel {
     private ScheduledFuture<?> mNetworkFuture;
     private final AtomicBoolean mIsActive = new AtomicBoolean(false);
     private volatile long mLastRefreshElapsedMs = 0L;
+    private volatile long mLastUpdatedEpochSeconds = 0L;
     private volatile boolean mLastRefreshHadError = false;
+    private volatile boolean mHasExpiredFeed = false;
+    private volatile boolean mIsOffline = false;
 
     @Nullable
     private final ConnectivityManager mConnectivityManager;
@@ -162,6 +197,8 @@ public class TransitViewModel extends AndroidViewModel {
             new ConnectivityManager.NetworkCallback() {
                 @Override
                 public void onAvailable(@NonNull final Network network) {
+                    mIsOffline = false;
+                    publishStatusFlagsUpdate();
                     if (mIsActive.get() && (mWasNetworkLost || mLastRefreshHadError)) {
                         mWasNetworkLost = false;
                         triggerImmediateRefresh();
@@ -171,6 +208,8 @@ public class TransitViewModel extends AndroidViewModel {
                 @Override
                 public void onLost(@NonNull final Network network) {
                     mWasNetworkLost = true;
+                    mIsOffline = !isNetworkConnected();
+                    publishStatusFlagsUpdate();
                 }
             };
 
@@ -181,6 +220,8 @@ public class TransitViewModel extends AndroidViewModel {
         mFilters = new ArrayList<>(mFilterStore.loadFilters());
         mFiltersLiveData = new MutableLiveData<>(Collections.unmodifiableList(new ArrayList<>(mFilters)));
         mSelectedSystemsLiveData = new MutableLiveData<>(resolveSystems(application, mSelectedSystemsStore.loadSelectedSystemIds()));
+        mConnectivityManager = application.getSystemService(ConnectivityManager.class);
+        mIsOffline = !isNetworkConnected();
         final boolean hasFilters = !mFilters.isEmpty();
         mUiState = new MutableLiveData<>(
                 new UiState(
@@ -188,10 +229,13 @@ public class TransitViewModel extends AndroidViewModel {
                         hasFilters,
                         hasFilters,
                         hasFilters ? application.getString(R.string.loading_arrivals) : null,
-                        null
+                        null,
+                        0L,
+                        mIsOffline,
+                        false,
+                        false
                 )
         );
-        mConnectivityManager = application.getSystemService(ConnectivityManager.class);
     }
 
     @NonNull
@@ -283,7 +327,20 @@ public class TransitViewModel extends AndroidViewModel {
         persistAndNotifyFilters(snapshot);
         if (snapshot.isEmpty()) {
             mLastRefreshElapsedMs = 0L;
-            mUiState.setValue(new UiState(Collections.emptyList(), false, false, null, null));
+            mLastUpdatedEpochSeconds = 0L;
+            mLastRefreshHadError = false;
+            mHasExpiredFeed = false;
+            mUiState.setValue(new UiState(
+                    Collections.emptyList(),
+                    false,
+                    false,
+                    null,
+                    null,
+                    0L,
+                    mIsOffline,
+                    false,
+                    false
+            ));
         } else {
             triggerImmediateRefresh();
         }
@@ -416,6 +473,7 @@ public class TransitViewModel extends AndroidViewModel {
         if (!mIsActive.compareAndSet(false, true)) {
             return;
         }
+        mIsOffline = !isNetworkConnected();
         registerNetworkCallback();
 
         final long nowElapsed = SystemClock.elapsedRealtime();
@@ -462,9 +520,47 @@ public class TransitViewModel extends AndroidViewModel {
                     current.isLoading(),
                     current.hasFilters(),
                     current.getLoadingTitle(),
-                    current.getLoadingDetail()
+                    current.getLoadingDetail(),
+                    mLastUpdatedEpochSeconds,
+                    mIsOffline,
+                    mLastRefreshHadError,
+                    mHasExpiredFeed
             ));
         }
+    }
+
+    private boolean isNetworkConnected() {
+        if (mConnectivityManager == null) {
+            return true;
+        }
+        try {
+            final Network active = mConnectivityManager.getActiveNetwork();
+            if (active == null) {
+                return false;
+            }
+            final NetworkCapabilities caps = mConnectivityManager.getNetworkCapabilities(active);
+            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (final RuntimeException e) {
+            return true;
+        }
+    }
+
+    private void publishStatusFlagsUpdate() {
+        final UiState current = mUiState.getValue();
+        if (current == null) {
+            return;
+        }
+        mUiState.postValue(new UiState(
+                current.getArrivals(),
+                current.isLoading(),
+                current.hasFilters(),
+                current.getLoadingTitle(),
+                current.getLoadingDetail(),
+                mLastUpdatedEpochSeconds,
+                mIsOffline,
+                mLastRefreshHadError,
+                mHasExpiredFeed
+        ));
     }
 
     private synchronized void schedulePolling(final long initialDelayMs) {
@@ -520,7 +616,17 @@ public class TransitViewModel extends AndroidViewModel {
             @NonNull final String title,
             @Nullable final String detail
     ) {
-        mUiState.postValue(new UiState(existing, true, true, title, detail));
+        mUiState.postValue(new UiState(
+                existing,
+                true,
+                true,
+                title,
+                detail,
+                mLastUpdatedEpochSeconds,
+                mIsOffline,
+                mLastRefreshHadError,
+                mHasExpiredFeed
+        ));
     }
 
     private void safeRefreshArrivals() {
@@ -530,13 +636,24 @@ public class TransitViewModel extends AndroidViewModel {
             Log.e(TAG, "Unexpected error refreshing arrivals", e);
             mLastRefreshElapsedMs = SystemClock.elapsedRealtime();
             mLastRefreshHadError = true;
+            mIsOffline = !isNetworkConnected();
             final UiState prev = mUiState.getValue();
             final List<ArrivalInfo> existing = prev != null ? prev.getArrivals() : Collections.emptyList();
             final boolean hasFilters;
             synchronized (mFilters) {
                 hasFilters = !mFilters.isEmpty();
             }
-            mUiState.postValue(new UiState(existing, false, hasFilters, null, null));
+            mUiState.postValue(new UiState(
+                    existing,
+                    false,
+                    hasFilters,
+                    null,
+                    null,
+                    mLastUpdatedEpochSeconds,
+                    mIsOffline,
+                    true,
+                    mHasExpiredFeed
+            ));
         }
     }
 
@@ -546,10 +663,24 @@ public class TransitViewModel extends AndroidViewModel {
             activeFilters = new ArrayList<>(mFilters);
         }
 
+        mIsOffline = !isNetworkConnected();
+
         if (activeFilters.isEmpty()) {
             mLastRefreshElapsedMs = SystemClock.elapsedRealtime();
+            mLastUpdatedEpochSeconds = 0L;
             mLastRefreshHadError = false;
-            mUiState.postValue(new UiState(Collections.emptyList(), false, false, null, null));
+            mHasExpiredFeed = false;
+            mUiState.postValue(new UiState(
+                    Collections.emptyList(),
+                    false,
+                    false,
+                    null,
+                    null,
+                    0L,
+                    mIsOffline,
+                    false,
+                    false
+            ));
             return;
         }
 
@@ -563,6 +694,7 @@ public class TransitViewModel extends AndroidViewModel {
         final Map<String, List<Arrival>> arrivalsByKey = new LinkedHashMap<>();
         final long nowSeconds = Instant.now().getEpochSecond();
         boolean hadError = false;
+        boolean hasExpiredFeed = false;
         boolean metadataEnriched = false;
         final List<Filter> updatedFilters = new ArrayList<>(activeFilters);
 
@@ -608,6 +740,9 @@ public class TransitViewModel extends AndroidViewModel {
                 hadError = true;
                 mErrorMessage.postValue(app.getString(R.string.error_loading, transitSystem.getName()));
                 continue;
+            }
+            if (isFeedExpired(gtfsFeed)) {
+                hasExpiredFeed = true;
             }
 
             RealtimeSnapshot realtimeSnapshot = null;
@@ -713,6 +848,11 @@ public class TransitViewModel extends AndroidViewModel {
 
         mLastRefreshElapsedMs = SystemClock.elapsedRealtime();
         mLastRefreshHadError = hadError;
+        mHasExpiredFeed = hasExpiredFeed;
+        mIsOffline = !isNetworkConnected();
+        if (!hadError) {
+            mLastUpdatedEpochSeconds = currentSeconds;
+        }
         final boolean stillHasFilters;
         synchronized (mFilters) {
             stillHasFilters = !mFilters.isEmpty();
@@ -722,8 +862,29 @@ public class TransitViewModel extends AndroidViewModel {
                 false,
                 stillHasFilters,
                 null,
-                null
+                null,
+                stillHasFilters ? mLastUpdatedEpochSeconds : 0L,
+                mIsOffline,
+                stillHasFilters && hadError,
+                stillHasFilters && hasExpiredFeed
         ));
+    }
+
+    private static boolean isFeedExpired(@NonNull final GtfsFeed feed) {
+        final FeedMetadata meta = feed.getMetadata();
+        final Integer maxServiceDate = meta.getMaxServiceDate();
+        if (maxServiceDate == null) {
+            return false;
+        }
+        ZoneId zone;
+        try {
+            zone = ZoneId.of(meta.getTimezone());
+        } catch (final RuntimeException e) {
+            zone = ZoneId.systemDefault();
+        }
+        final LocalDate today = LocalDate.now(zone);
+        final int todayInt = today.getYear() * 10000 + today.getMonthValue() * 100 + today.getDayOfMonth();
+        return todayInt > maxServiceDate;
     }
 
     @Nullable

@@ -21,6 +21,8 @@
     <dimen name="time_text_size">24sp</dimen>
     <dimen name="next_time_text_size">14sp</dimen>
     <dimen name="live_icon_size">24dp</dimen>
+    <dimen name="footer_text_size">13sp</dimen>
+    <dimen name="footer_vertical_padding">8dp</dimen>
 
     <integer name="system_picker_span_count">1</integer>
     <dimen name="picker_horizontal_padding">16dp</dimen>

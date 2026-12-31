@@ -77,4 +77,16 @@
     <string name="a11y_arrival_departed">Line %1$s at %2$s towards %3$s, has departed</string>
     <string name="a11y_arrival_departed_live">Line %1$s at %2$s towards %3$s, has departed, live update</string>
     <string name="a11y_next_arrivals">%1$s. Next in %2$s</string>
+
+    <string name="status_updating">Updating…</string>
+    <string name="status_updated_just_now">Updated just now</string>
+    <string name="status_updated_ago">Updated %1$s</string>
+    <string name="status_offline">Offline</string>
+    <string name="status_offline_ago">Offline · %1$s</string>
+    <string name="status_update_error">Update failed</string>
+    <string name="status_update_error_ago">Update failed · %1$s</string>
+    <string name="status_schedule_expired">Schedule expired</string>
+    <string name="status_schedule_expired_ago">Schedule expired · %1$s</string>
+    <string name="time_ago_minutes">%1$dmin ago</string>
+    <string name="time_ago_hours">%1$dh ago</string>
 </resources>
