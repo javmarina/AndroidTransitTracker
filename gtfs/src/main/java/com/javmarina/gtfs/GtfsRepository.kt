@@ -155,6 +155,39 @@ class GtfsRepository internal constructor(
         }
     }
 
+    /**
+     * Closes and deletes every stored GTFS database whose feed ID is not in [activeFeedIds].
+     * Returns the number of feed databases removed.
+     */
+    fun deleteUnusedFeeds(activeFeedIds: Set<String>): Int {
+        var deletedCount = 0
+        for (feedId in openFeeds.keys.toList()) {
+            if (feedId !in activeFeedIds) {
+                deleteFeed(feedId)
+                deletedCount++
+            }
+        }
+
+        val activeDbNames = activeFeedIds.mapTo(HashSet(activeFeedIds.size)) {
+            "${sanitizeFileName(it)}.db"
+        }
+        val files = storageDir.listFiles() ?: return deletedCount
+        for (file in files) {
+            val name = file.name
+            if (!name.endsWith(".db")) continue
+            if (name in activeDbNames) continue
+            val inferredId = name.removeSuffix(".db")
+            synchronized(lockFor(inferredId)) {
+                if (file.exists()) {
+                    openFeeds.remove(inferredId)?.close()
+                    GtfsZipImporter.deleteDbAndSidecars(file)
+                    deletedCount++
+                }
+            }
+        }
+        return deletedCount
+    }
+
     override fun close() {
         for (feedId in openFeeds.keys.toList()) {
             synchronized(lockFor(feedId)) {

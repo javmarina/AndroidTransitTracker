@@ -44,6 +44,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -238,6 +239,7 @@ public class TransitViewModel extends AndroidViewModel {
                         false
                 )
         );
+        scheduleUnusedFeedsCleanup();
     }
 
     @NonNull
@@ -263,12 +265,34 @@ public class TransitViewModel extends AndroidViewModel {
     public void setSelectedSystemIds(@NonNull final List<String> systemIds) {
         mSelectedSystemsStore.saveSelectedSystemIds(systemIds);
         mSelectedSystemsLiveData.setValue(resolveSystems(getApplication(), systemIds));
+        scheduleUnusedFeedsCleanup();
     }
 
     public void reloadSelectedSystems() {
         mSelectedSystemsLiveData.setValue(
                 resolveSystems(getApplication(), mSelectedSystemsStore.loadSelectedSystemIds())
         );
+        scheduleUnusedFeedsCleanup();
+    }
+
+    private void scheduleUnusedFeedsCleanup() {
+        if (mPickerExecutor.isShutdown()) {
+            return;
+        }
+        final Set<String> activeIds = collectActiveSystemIds();
+        final Application app = getApplication();
+        mPickerExecutor.execute(() -> GtfsDataRepository.pruneUnusedFeeds(app, activeIds));
+    }
+
+    @NonNull
+    private Set<String> collectActiveSystemIds() {
+        final Set<String> activeIds = new HashSet<>(mSelectedSystemsStore.loadSelectedSystemIds());
+        synchronized (mFilters) {
+            for (final Filter filter : mFilters) {
+                activeIds.add(filter.getSystem());
+            }
+        }
+        return activeIds;
     }
 
     @NonNull
@@ -877,6 +901,7 @@ public class TransitViewModel extends AndroidViewModel {
                 stillHasFilters && hadError,
                 stillHasFilters && hasExpiredFeed
         ));
+        scheduleUnusedFeedsCleanup();
     }
 
     private static boolean isFeedExpired(@NonNull final GtfsFeed feed) {

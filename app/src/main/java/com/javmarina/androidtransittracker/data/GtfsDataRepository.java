@@ -19,6 +19,7 @@ import com.javmarina.gtfs.model.ImportStage;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
@@ -110,6 +111,18 @@ public final class GtfsDataRepository {
         }
 
         return null;
+    }
+
+    public static void pruneUnusedFeeds(
+            @NonNull final Context context,
+            @NonNull final Set<String> activeSystemIds
+    ) {
+        final GtfsRepository repository = getRepository(context);
+        final int removed = repository.deleteUnusedFeeds(activeSystemIds);
+        sLastFailedRefreshMs.keySet().removeIf(id -> !activeSystemIds.contains(id));
+        if (removed > 0) {
+            Log.i(TAG, "Removed " + removed + " unused GTFS feed database(s)");
+        }
     }
 
     private static boolean needsRemoteRefresh(@NonNull final GtfsFeed feed, @NonNull final String feedId) {

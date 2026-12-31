@@ -363,4 +363,31 @@ class GtfsFeedEngineTest {
             assertNotNull(feed.getRoute("R1"))
         }
     }
+
+    @Test
+    fun deleteUnusedFeedsRemovesOnlyInactiveDatabases() {
+        val zip = buildSyntheticZip("prune.zip", sampleFeedFiles())
+        val dbDir = File(tempFolder.root, "db_prune")
+
+        GtfsRepository(dbDir, JdbcSqlDatabase.OPENER).use { repo ->
+            repo.openFromFile("keep_me", zip, fingerprint = "v1")
+            repo.openFromFile("drop_open", zip, fingerprint = "v1")
+            repo.openFromFile("drop_closed", zip, fingerprint = "v1")
+        }
+
+        GtfsRepository(dbDir, JdbcSqlDatabase.OPENER).use { repo ->
+            assertNotNull(repo.openExisting("keep_me"))
+            assertNotNull(repo.openExisting("drop_open"))
+            // Leave drop_closed unopened on disk to verify disk-only pruning as well
+
+            val removed = repo.deleteUnusedFeeds(setOf("keep_me"))
+            assertEquals(2, removed)
+            assertNotNull(repo.openExisting("keep_me"))
+            assertEquals(null, repo.openExisting("drop_open"))
+            assertEquals(null, repo.openExisting("drop_closed"))
+            assertTrue(File(dbDir, "keep_me.db").exists())
+            assertFalse(File(dbDir, "drop_open.db").exists())
+            assertFalse(File(dbDir, "drop_closed.db").exists())
+        }
+    }
 }
