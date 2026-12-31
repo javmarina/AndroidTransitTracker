@@ -1,6 +1,5 @@
 package com.javmarina.androidtransittracker.ui;
 
-import android.content.res.Configuration;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -13,9 +12,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -106,7 +103,6 @@ public class TransitSystemPickerActivity extends AppCompatActivity {
             );
             return WindowInsetsCompat.CONSUMED;
         });
-        updateSystemBarsVisibility(isInMultiWindowMode());
 
         loadAllSystems();
         initDraftSelection(savedInstanceState);
@@ -147,36 +143,6 @@ public class TransitSystemPickerActivity extends AppCompatActivity {
     protected void onSaveInstanceState(@NonNull final Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putStringArrayList(STATE_SELECTED_IDS, new ArrayList<>(mDraftSelectedIds));
-    }
-
-    @Override
-    public void onWindowFocusChanged(final boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) {
-            updateSystemBarsVisibility(isInMultiWindowMode());
-        }
-    }
-
-    @Override
-    public void onMultiWindowModeChanged(
-            final boolean isInMultiWindowMode,
-            @NonNull final Configuration newConfig
-    ) {
-        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig);
-        updateSystemBarsVisibility(isInMultiWindowMode);
-    }
-
-    private void updateSystemBarsVisibility(final boolean inMultiWindow) {
-        final WindowInsetsControllerCompat controller =
-                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-        if (inMultiWindow) {
-            controller.show(WindowInsetsCompat.Type.systemBars());
-        } else {
-            controller.setSystemBarsBehavior(
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            );
-            controller.hide(WindowInsetsCompat.Type.systemBars());
-        }
     }
 
     private void loadAllSystems() {

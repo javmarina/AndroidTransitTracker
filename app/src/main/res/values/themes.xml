@@ -5,6 +5,4 @@
     </style>
 
     <style name="Theme.AndroidTransitTracker" parent="Base.Theme.AndroidTransitTracker" />
-
-    <style name="Theme.AndroidTransitTracker.Fullscreen" parent="Theme.AndroidTransitTracker" />
 </resources>
