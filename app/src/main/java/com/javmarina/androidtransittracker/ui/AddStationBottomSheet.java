@@ -3,6 +3,7 @@ package com.javmarina.androidtransittracker.ui;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -170,7 +171,9 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
 
     private void applyImmersiveInsetsIfNeeded(@NonNull final Dialog dialog) {
         final Window window = dialog.getWindow();
-        if (window != null && !requireActivity().isInMultiWindowMode()) {
+        final boolean inMultiWindow = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+                && requireActivity().isInMultiWindowMode();
+        if (window != null && !inMultiWindow) {
             final WindowInsetsControllerCompat controller =
                     WindowCompat.getInsetsController(window, window.getDecorView());
             controller.setSystemBarsBehavior(

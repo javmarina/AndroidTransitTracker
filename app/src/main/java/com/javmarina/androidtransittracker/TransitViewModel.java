@@ -4,6 +4,8 @@ import android.app.Application;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -592,7 +594,14 @@ public class TransitViewModel extends AndroidViewModel {
     private void registerNetworkCallback() {
         if (mConnectivityManager != null && !mNetworkCallbackRegistered) {
             try {
-                mConnectivityManager.registerDefaultNetworkCallback(mNetworkCallback);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    mConnectivityManager.registerDefaultNetworkCallback(mNetworkCallback);
+                } else {
+                    final NetworkRequest request = new NetworkRequest.Builder()
+                            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                            .build();
+                    mConnectivityManager.registerNetworkCallback(request, mNetworkCallback);
+                }
                 mNetworkCallbackRegistered = true;
             } catch (final RuntimeException ignored) {
                 // Ignore if system exceeds network callback limit

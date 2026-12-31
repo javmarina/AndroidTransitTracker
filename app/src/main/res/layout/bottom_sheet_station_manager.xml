@@ -5,7 +5,8 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingHorizontal="20dp"
+    android:paddingStart="20dp"
+    android:paddingEnd="20dp"
     android:paddingBottom="24dp">
 
     <com.google.android.material.bottomsheet.BottomSheetDragHandleView
@@ -43,7 +44,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:paddingVertical="32dp"
+        android:paddingTop="32dp"
+        android:paddingBottom="32dp"
         android:text="@string/no_stations_configured"
         android:textAppearance="?attr/textAppearanceBodyLarge"
         android:textColor="?attr/colorOnSurfaceVariant"

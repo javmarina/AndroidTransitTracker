@@ -70,12 +70,12 @@ public class MainActivity extends AppCompatActivity {
 
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private final Runnable mHideFabRunnable = () -> {
-        if (!isFinishing() && !isDestroyed() && !isInMultiWindowMode()) {
+        if (!isFinishing() && !isDestroyed() && !isMultiWindow()) {
             mManageStationsFab.hide();
         }
     };
     private final Runnable mLegacyRehideBarsRunnable = () -> {
-        if (!isFinishing() && !isDestroyed() && !isInMultiWindowMode()) {
+        if (!isFinishing() && !isDestroyed() && !isMultiWindow()) {
             updateSystemBarsVisibility(false);
             mManageStationsFab.hide();
         }
@@ -127,7 +127,7 @@ public class MainActivity extends AppCompatActivity {
         mFabBaseMarginEnd = fabLp.getMarginEnd();
 
         ViewCompat.setOnApplyWindowInsetsListener(mRootView, (view, windowInsets) -> {
-            final boolean inMultiWindow = isInMultiWindowMode();
+            final boolean inMultiWindow = isMultiWindow();
             final int insetTypes = inMultiWindow
                     ? WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
                     : WindowInsetsCompat.Type.displayCutout();
@@ -144,8 +144,8 @@ public class MainActivity extends AppCompatActivity {
             return WindowInsetsCompat.CONSUMED;
         });
         setupLegacySystemUiListener();
-        updateSystemBarsVisibility(isInMultiWindowMode());
-        if (isInMultiWindowMode()) {
+        updateSystemBarsVisibility(isMultiWindow());
+        if (isMultiWindow()) {
             mManageStationsFab.show();
         } else {
             mManageStationsFab.hide();
@@ -157,7 +157,7 @@ public class MainActivity extends AppCompatActivity {
 
         mAddStationEmptyButton.setOnClickListener(v -> showAddStationSheet());
         mManageStationsFab.setOnClickListener(v -> {
-            if (!isInMultiWindowMode()) {
+            if (!isMultiWindow()) {
                 mMainHandler.removeCallbacks(mHideFabRunnable);
                 mManageStationsFab.hide();
             }
@@ -209,7 +209,7 @@ public class MainActivity extends AppCompatActivity {
     public void onWindowFocusChanged(final boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
-            final boolean inMultiWindow = isInMultiWindowMode();
+            final boolean inMultiWindow = isMultiWindow();
             updateSystemBarsVisibility(inMultiWindow);
             if (!inMultiWindow) {
                 mMainHandler.removeCallbacks(mHideFabRunnable);
@@ -217,6 +217,10 @@ public class MainActivity extends AppCompatActivity {
                 mManageStationsFab.hide();
             }
         }
+    }
+
+    private boolean isMultiWindow() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInMultiWindowMode();
     }
 
     @Override
@@ -259,7 +263,7 @@ public class MainActivity extends AppCompatActivity {
         }
         getWindow().getDecorView().setOnSystemUiVisibilityChangeListener(visibility -> {
             final boolean barsVisible = (visibility & View.SYSTEM_UI_FLAG_FULLSCREEN) == 0;
-            onSystemBarsVisibilityChanged(barsVisible, isInMultiWindowMode());
+            onSystemBarsVisibilityChanged(barsVisible, isMultiWindow());
         });
     }
 

@@ -1,6 +1,7 @@
 package com.javmarina.androidtransittracker.ui;
 
 import android.content.res.Configuration;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -92,7 +93,7 @@ public class TransitSystemPickerActivity extends AppCompatActivity {
         final int baseListPaddingBottom = mRecyclerView.getPaddingBottom();
 
         ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
-            final int barInsetTypes = isInMultiWindowMode()
+            final int barInsetTypes = isMultiWindow()
                     ? WindowInsetsCompat.Type.systemBars()
                             | WindowInsetsCompat.Type.displayCutout()
                             | WindowInsetsCompat.Type.ime()
@@ -107,7 +108,7 @@ public class TransitSystemPickerActivity extends AppCompatActivity {
             );
             return WindowInsetsCompat.CONSUMED;
         });
-        updateSystemBarsVisibility(isInMultiWindowMode());
+        updateSystemBarsVisibility(isMultiWindow());
 
         loadAllSystems();
         initDraftSelection(savedInstanceState);
@@ -154,8 +155,12 @@ public class TransitSystemPickerActivity extends AppCompatActivity {
     public void onWindowFocusChanged(final boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
-            updateSystemBarsVisibility(isInMultiWindowMode());
+            updateSystemBarsVisibility(isMultiWindow());
         }
+    }
+
+    private boolean isMultiWindow() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInMultiWindowMode();
     }
 
     @Override

@@ -11,7 +11,7 @@ android {
     }
 
     defaultConfig {
-        minSdk = 26
+        minSdk = 23
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
     }
@@ -19,10 +19,12 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
     api(libs.gtfs.realtime.bindings)
     testImplementation(libs.junit)
     testImplementation(libs.sqlite.jdbc)
