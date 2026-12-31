@@ -9,6 +9,7 @@ import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.HorizontalScrollView;
 import android.widget.TextView;
@@ -20,6 +21,9 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.constraintlayout.widget.Group;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -143,9 +147,11 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
     @Override
     public Dialog onCreateDialog(@Nullable final Bundle savedInstanceState) {
         final Dialog dialog = super.onCreateDialog(savedInstanceState);
+        applyImmersiveInsetsIfNeeded(dialog);
         if (dialog instanceof BottomSheetDialog) {
             final BottomSheetDialog bottomSheetDialog = (BottomSheetDialog) dialog;
             bottomSheetDialog.setOnShowListener(d -> {
+                applyImmersiveInsetsIfNeeded(bottomSheetDialog);
                 final View sheet = bottomSheetDialog.findViewById(
                         com.google.android.material.R.id.design_bottom_sheet
                 );
@@ -160,6 +166,18 @@ public class AddStationBottomSheet extends BottomSheetDialogFragment {
             ((ComponentDialog) dialog).getOnBackPressedDispatcher().addCallback(this, mStepBackCallback);
         }
         return dialog;
+    }
+
+    private void applyImmersiveInsetsIfNeeded(@NonNull final Dialog dialog) {
+        final Window window = dialog.getWindow();
+        if (window != null && !requireActivity().isInMultiWindowMode()) {
+            final WindowInsetsControllerCompat controller =
+                    WindowCompat.getInsetsController(window, window.getDecorView());
+            controller.setSystemBarsBehavior(
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            );
+            controller.hide(WindowInsetsCompat.Type.systemBars());
+        }
     }
 
     @Nullable

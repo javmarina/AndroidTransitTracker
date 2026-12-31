@@ -1,5 +1,6 @@
 package com.javmarina.androidtransittracker;
 
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,7 +13,9 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -64,12 +67,14 @@ public class MainActivity extends AppCompatActivity {
 
         mRootView = findViewById(R.id.main);
         ViewCompat.setOnApplyWindowInsetsListener(mRootView, (view, windowInsets) -> {
-            final Insets insets = windowInsets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
-            );
+            final int insetTypes = isInMultiWindowMode()
+                    ? WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                    : WindowInsetsCompat.Type.displayCutout();
+            final Insets insets = windowInsets.getInsets(insetTypes);
             view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
             return WindowInsetsCompat.CONSUMED;
         });
+        updateSystemBarsVisibility(isInMultiWindowMode());
 
         mRecyclerView = findViewById(R.id.recyclerView);
         mEmptyStateContainer = findViewById(R.id.emptyStateContainer);
@@ -118,6 +123,36 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         mMainHandler.removeCallbacks(mUiTickRunnable);
+    }
+
+    @Override
+    public void onWindowFocusChanged(final boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            updateSystemBarsVisibility(isInMultiWindowMode());
+        }
+    }
+
+    @Override
+    public void onMultiWindowModeChanged(
+            final boolean isInMultiWindowMode,
+            @NonNull final Configuration newConfig
+    ) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig);
+        updateSystemBarsVisibility(isInMultiWindowMode);
+    }
+
+    private void updateSystemBarsVisibility(final boolean inMultiWindow) {
+        final WindowInsetsControllerCompat controller =
+                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        if (inMultiWindow) {
+            controller.show(WindowInsetsCompat.Type.systemBars());
+        } else {
+            controller.setSystemBarsBehavior(
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            );
+            controller.hide(WindowInsetsCompat.Type.systemBars());
+        }
     }
 
     private void showStationManagerSheet() {
