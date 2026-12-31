@@ -240,6 +240,11 @@ public class TransitViewModel extends AndroidViewModel {
                 )
         );
         scheduleUnusedFeedsCleanup();
+        GtfsDataRepository.ensureNightlyRefreshScheduled(
+                application,
+                this::collectActiveTransitSystems,
+                this::triggerImmediateRefresh
+        );
     }
 
     @NonNull
@@ -293,6 +298,20 @@ public class TransitViewModel extends AndroidViewModel {
             }
         }
         return activeIds;
+    }
+
+    @NonNull
+    private List<TransitSystem> collectActiveTransitSystems() {
+        final Application app = getApplication();
+        final Set<String> activeIds = collectActiveSystemIds();
+        final List<TransitSystem> systems = new ArrayList<>(activeIds.size());
+        for (final String id : activeIds) {
+            final TransitSystem system = TransitSystemRepository.findById(app, id);
+            if (system != null) {
+                systems.add(system);
+            }
+        }
+        return systems;
     }
 
     @NonNull

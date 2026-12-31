@@ -30,6 +30,7 @@ class GtfsRepository internal constructor(
     private val importer = GtfsZipImporter(dbOpener)
     private val openFeeds = ConcurrentHashMap<String, GtfsFeed>()
     private val feedLocks = ConcurrentHashMap<String, Any>()
+    private val importLocks = ConcurrentHashMap<String, Any>()
 
     /**
      * Creates a repository storing SQLite databases under [storageDir].
@@ -129,8 +130,10 @@ class GtfsRepository internal constructor(
 
     /**
      * Opens an already-imported feed without requiring its source zip, or returns null if not imported yet.
+     * Returns cached handles lock-free so readers are never blocked by background re-imports.
      */
     fun openExisting(feedId: String): GtfsFeed? {
+        openFeeds[feedId]?.let { return it }
         val lock = lockFor(feedId)
         synchronized(lock) {
             openFeeds[feedId]?.let { return it }
@@ -201,25 +204,59 @@ class GtfsRepository internal constructor(
         fingerprint: String,
         doImport: (File) -> Unit
     ): GtfsFeed {
-        val lock = lockFor(feedId)
-        synchronized(lock) {
+        val importLock = importLockFor(feedId)
+        synchronized(importLock) {
             openFeeds[feedId]?.let { cached ->
                 if (cached.metadata.fingerprint == fingerprint) {
                     return cached
                 }
-                cached.close()
-                openFeeds.remove(feedId)
             }
 
             if (!storageDir.exists()) storageDir.mkdirs()
             val dbFile = dbFileFor(feedId)
 
             if (dbFile.exists() && isUpToDate(dbFile, fingerprint)) {
-                return GtfsFeed.openInternal(dbFile, dbOpener).also { openFeeds[feedId] = it }
+                val previous: GtfsFeed?
+                val fresh: GtfsFeed
+                synchronized(lockFor(feedId)) {
+                    openFeeds[feedId]?.let { cached ->
+                        if (cached.metadata.fingerprint == fingerprint) {
+                            return cached
+                        }
+                    }
+                    fresh = GtfsFeed.openInternal(dbFile, dbOpener)
+                    previous = openFeeds.put(feedId, fresh)
+                }
+                previous?.close()
+                return fresh
             }
 
-            doImport(dbFile)
-            return GtfsFeed.openInternal(dbFile, dbOpener).also { openFeeds[feedId] = it }
+            // Build the new database into a staging file outside the short swap lock so
+            // existing readers continue querying the previous feed without blocking.
+            val stagingFile = File(storageDir, "${sanitizeFileName(feedId)}.staging.db")
+            GtfsZipImporter.deleteDbAndSidecars(stagingFile)
+            var swapped = false
+            try {
+                doImport(stagingFile)
+                val previous: GtfsFeed?
+                val fresh: GtfsFeed
+                synchronized(lockFor(feedId)) {
+                    GtfsZipImporter.deleteDbAndSidecars(dbFile)
+                    if (!stagingFile.renameTo(dbFile)) {
+                        stagingFile.copyTo(dbFile, overwrite = true)
+                        stagingFile.delete()
+                    }
+                    swapped = true
+                    fresh = GtfsFeed.openInternal(dbFile, dbOpener)
+                    previous = openFeeds.put(feedId, fresh)
+                }
+                previous?.close()
+                return fresh
+            } finally {
+                if (!swapped) {
+                    GtfsZipImporter.deleteDbAndSidecars(stagingFile)
+                }
+            }
         }
     }
 
@@ -238,6 +275,8 @@ class GtfsRepository internal constructor(
     private fun dbFileFor(feedId: String): File = File(storageDir, "${sanitizeFileName(feedId)}.db")
 
     private fun lockFor(feedId: String): Any = feedLocks.computeIfAbsent(feedId) { Any() }
+
+    private fun importLockFor(feedId: String): Any = importLocks.computeIfAbsent(feedId) { Any() }
 
     private fun sanitizeFileName(raw: String): String {
         return raw.replace(Regex("[^a-zA-Z0-9._-]"), "_")

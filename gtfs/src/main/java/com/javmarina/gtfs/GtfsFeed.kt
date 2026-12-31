@@ -16,6 +16,9 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.time.ZoneId
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 
 /**
  * Read-only handle to an imported GTFS SQLite database, providing low-memory indexed lookups
@@ -32,35 +35,53 @@ class GtfsFeed internal constructor(
     private val staticEngine = StaticScheduleEngine(db, metadata)
     private val realtimeEngine = RealtimeEngine(staticEngine)
     private val defaultFetcher: RealtimeFetcher = DefaultRealtimeFetcher()
+    private val lifecycleLock = ReentrantReadWriteLock()
+    @Volatile
+    private var closed = false
 
     // --- Metadata & Lookup Helpers ---
 
-    fun getRoute(routeId: String): Route? = staticEngine.getRoute(routeId)
+    fun getRoute(routeId: String): Route? = lifecycleLock.read {
+        if (closed) null else staticEngine.getRoute(routeId)
+    }
 
-    fun findRoutesByShortName(shortName: String): List<Route> =
-        staticEngine.findRoutesByShortName(shortName)
+    fun findRoutesByShortName(shortName: String): List<Route> = lifecycleLock.read {
+        if (closed) emptyList() else staticEngine.findRoutesByShortName(shortName)
+    }
 
-    fun getAllRoutes(): List<Route> = staticEngine.getAllRoutes()
+    fun getAllRoutes(): List<Route> = lifecycleLock.read {
+        if (closed) emptyList() else staticEngine.getAllRoutes()
+    }
 
-    fun getStop(stopId: String): Stop? = staticEngine.getStop(stopId)
+    fun getStop(stopId: String): Stop? = lifecycleLock.read {
+        if (closed) null else staticEngine.getStop(stopId)
+    }
 
     @JvmOverloads
     fun findStopsByName(
         query: String,
         exactMatch: Boolean = false,
         limit: Int = 50
-    ): List<Stop> = staticEngine.findStopsByName(query, exactMatch, limit)
+    ): List<Stop> = lifecycleLock.read {
+        if (closed) emptyList() else staticEngine.findStopsByName(query, exactMatch, limit)
+    }
 
-    fun getChildStops(parentStationId: String): List<Stop> =
-        staticEngine.getChildStops(parentStationId)
+    fun getChildStops(parentStationId: String): List<Stop> = lifecycleLock.read {
+        if (closed) emptyList() else staticEngine.getChildStops(parentStationId)
+    }
 
-    fun getAllStops(): List<Stop> = staticEngine.getAllStops()
+    fun getAllStops(): List<Stop> = lifecycleLock.read {
+        if (closed) emptyList() else staticEngine.getAllStops()
+    }
 
-    fun getStopsForRoute(routeId: String): List<Stop> = staticEngine.getStopsForRoute(routeId)
+    fun getStopsForRoute(routeId: String): List<Stop> = lifecycleLock.read {
+        if (closed) emptyList() else staticEngine.getStopsForRoute(routeId)
+    }
 
     @JvmOverloads
-    fun getDirections(stopId: String, routeId: String? = null): List<DirectionOption> =
-        staticEngine.getDirections(stopId, routeId)
+    fun getDirections(stopId: String, routeId: String? = null): List<DirectionOption> = lifecycleLock.read {
+        if (closed) emptyList() else staticEngine.getDirections(stopId, routeId)
+    }
 
     // --- GTFS-Realtime Fetching ---
 
@@ -107,8 +128,8 @@ class GtfsFeed internal constructor(
         query: ArrivalQuery,
         nowEpochSeconds: Long = System.currentTimeMillis() / 1000L,
         realtimeSnapshot: RealtimeSnapshot? = null
-    ): List<Arrival> {
-        return realtimeEngine.getUpcomingArrivals(query, nowEpochSeconds, realtimeSnapshot)
+    ): List<Arrival> = lifecycleLock.read {
+        if (closed) emptyList() else realtimeEngine.getUpcomingArrivals(query, nowEpochSeconds, realtimeSnapshot)
     }
 
     /**
@@ -127,11 +148,16 @@ class GtfsFeed internal constructor(
         } else {
             null
         }
-        return realtimeEngine.getUpcomingArrivals(query, nowEpochSeconds, snapshot)
+        return getUpcomingArrivals(query, nowEpochSeconds, snapshot)
     }
 
     override fun close() {
-        db.close()
+        lifecycleLock.write {
+            if (!closed) {
+                closed = true
+                db.close()
+            }
+        }
     }
 
     companion object {
