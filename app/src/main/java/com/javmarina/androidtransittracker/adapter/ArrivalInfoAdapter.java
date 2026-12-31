@@ -167,13 +167,22 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
         final String stationName = arrivalInfo.getStation().getName();
         final String destinationName = arrivalInfo.getDestinationName();
 
-        if (remainingTimeInMinutes <= 0) {
+        if (remainingTimeInSeconds <= 0) {
             rightText = context.getString(R.string.status_departed);
             spokenDescription = context.getString(
                     arrivalInfo.isLive() ? R.string.a11y_arrival_departed_live : R.string.a11y_arrival_departed,
                     routeName,
                     stationName,
                     destinationName
+            );
+        } else if (remainingTimeInSeconds < 60) {
+            rightText = context.getString(R.string.time_less_than_minute);
+            spokenDescription = context.getString(
+                    arrivalInfo.isLive() ? R.string.a11y_arrival_in_live : R.string.a11y_arrival_in,
+                    routeName,
+                    stationName,
+                    destinationName,
+                    context.getString(R.string.a11y_less_than_minute)
             );
         } else {
             final String spokenTime;

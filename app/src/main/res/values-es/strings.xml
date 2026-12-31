@@ -26,6 +26,7 @@
     <string name="error_loading">Error al cargar %1$s</string>
     <string name="time_hours_minutes">%1$dh %2$dmin</string>
     <string name="time_minutes">%1$dmin</string>
+    <string name="time_less_than_minute">&lt;1min</string>
     <string name="description_live">En tiempo real</string>
     <string name="direction_station">→ %1$s</string>
 
@@ -73,6 +74,7 @@
         <item quantity="other">%1$d minutos</item>
     </plurals>
     <string name="a11y_hours_and_minutes">%1$s y %2$s</string>
+    <string name="a11y_less_than_minute">menos de un minuto</string>
     <string name="a11y_arrival_in">Línea %1$s en %2$s dirección %3$s, llegada en %4$s</string>
     <string name="a11y_arrival_in_live">Línea %1$s en %2$s dirección %3$s, llegada en %4$s, en tiempo real</string>
     <string name="a11y_arrival_departed">Línea %1$s en %2$s dirección %3$s, ha salido</string>
