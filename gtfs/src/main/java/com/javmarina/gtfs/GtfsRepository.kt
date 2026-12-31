@@ -6,10 +6,13 @@ import com.javmarina.gtfs.internal.GtfsSchema
 import com.javmarina.gtfs.internal.GtfsZipImporter
 import com.javmarina.gtfs.internal.SqlDatabaseOpener
 import com.javmarina.gtfs.model.ImportProgressListener
+import java.io.BufferedOutputStream
 import java.io.Closeable
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.security.DigestOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
@@ -95,7 +98,8 @@ class GtfsRepository internal constructor(
     }
 
     /**
-     * Downloads a GTFS static zip from [url] and imports it atomically, replacing any previous version.
+     * Downloads a GTFS static zip from [url] directly to disk (without buffering the archive in
+     * RAM) and imports it atomically, replacing any previous version.
      */
     @JvmOverloads
     @Throws(IOException::class)
@@ -108,9 +112,15 @@ class GtfsRepository internal constructor(
         if (!storageDir.exists()) storageDir.mkdirs()
         val tempZip = File(storageDir, "${sanitizeFileName(feedId)}.download.zip.tmp")
         try {
-            val bytes = fetcher.fetch(url)
-            tempZip.writeBytes(bytes)
-            val fingerprint = computeSha256(bytes.inputStream())
+            val digest = MessageDigest.getInstance("SHA-256")
+            DigestOutputStream(
+                BufferedOutputStream(FileOutputStream(tempZip), STREAM_BUFFER_BYTES),
+                digest
+            ).use { out ->
+                fetcher.fetchToOutputStream(url, out)
+                out.flush()
+            }
+            val fingerprint = digest.digest().joinToString("") { "%02x".format(it) }
             return openFromFile(feedId, tempZip, fingerprint, progressListener)
         } finally {
             tempZip.delete()
@@ -213,5 +223,6 @@ class GtfsRepository internal constructor(
 
     companion object {
         private const val DEFAULT_DIR_NAME = "gtfs_feeds"
+        private const val STREAM_BUFFER_BYTES = 64 * 1024
     }
 }

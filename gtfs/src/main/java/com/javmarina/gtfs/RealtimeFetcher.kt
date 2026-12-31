@@ -1,16 +1,27 @@
 package com.javmarina.gtfs
 
 import com.google.transit.realtime.GtfsRealtime
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URI
 
 /**
- * Pluggable HTTP transport for downloading GTFS-Realtime protobuf feeds.
+ * Pluggable HTTP transport for downloading GTFS static zips and GTFS-Realtime protobuf feeds.
  */
 fun interface RealtimeFetcher {
     @Throws(IOException::class)
     fun fetch(url: String): ByteArray
+
+    /**
+     * Streams the response body from [url] directly into [output] without buffering the full
+     * payload in memory.
+     */
+    @Throws(IOException::class)
+    fun fetchToOutputStream(url: String, output: OutputStream) {
+        output.write(fetch(url))
+    }
 }
 
 /**
@@ -23,10 +34,17 @@ class DefaultRealtimeFetcher @JvmOverloads constructor(
 
     @Throws(IOException::class)
     override fun fetch(url: String): ByteArray {
+        val out = ByteArrayOutputStream()
+        fetchToOutputStream(url, out)
+        return out.toByteArray()
+    }
+
+    @Throws(IOException::class)
+    override fun fetchToOutputStream(url: String, output: OutputStream) {
         val parsedUrl = try {
             URI.create(url).toURL()
         } catch (e: IllegalArgumentException) {
-            throw IOException("Invalid GTFS-RT URL: $url", e)
+            throw IOException("Invalid GTFS URL: $url", e)
         }
         val connection = (parsedUrl.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -38,9 +56,11 @@ class DefaultRealtimeFetcher @JvmOverloads constructor(
         try {
             val status = connection.responseCode
             if (status !in 200..299) {
-                throw IOException("HTTP $status fetching GTFS-RT feed from $url")
+                throw IOException("HTTP $status fetching GTFS feed from $url")
             }
-            return connection.inputStream.use { it.readBytes() }
+            connection.inputStream.use { input ->
+                input.copyTo(output, bufferSize = STREAM_BUFFER_BYTES)
+            }
         } finally {
             connection.disconnect()
         }
@@ -48,6 +68,7 @@ class DefaultRealtimeFetcher @JvmOverloads constructor(
 
     companion object {
         const val DEFAULT_TIMEOUT_MS = 10_000
+        private const val STREAM_BUFFER_BYTES = 64 * 1024
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
     }

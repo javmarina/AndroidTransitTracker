@@ -13,6 +13,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.nio.charset.StandardCharsets
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -336,6 +337,30 @@ class GtfsFeedEngineTest {
             }
             assertEquals("v2", feed3.metadata.fingerprint)
             assertEquals(2, importCount)
+        }
+    }
+
+    @Test
+    fun importFromUrlStreamsDirectlyToDiskWithoutBufferingByteArray() {
+        val zip = buildSyntheticZip("streamed.zip", sampleFeedFiles())
+        val dbDir = File(tempFolder.root, "db_stream")
+        var streamedCalled = false
+
+        val streamingFetcher = object : RealtimeFetcher {
+            override fun fetch(url: String): ByteArray {
+                throw AssertionError("importFromUrl must stream via fetchToOutputStream instead of fetch()")
+            }
+
+            override fun fetchToOutputStream(url: String, output: OutputStream) {
+                streamedCalled = true
+                zip.inputStream().use { it.copyTo(output) }
+            }
+        }
+
+        GtfsRepository(dbDir, JdbcSqlDatabase.OPENER).use { repo ->
+            val feed = repo.importFromUrl("streamed", "https://example.com/gtfs.zip", streamingFetcher)
+            assertTrue(streamedCalled)
+            assertNotNull(feed.getRoute("R1"))
         }
     }
 }
