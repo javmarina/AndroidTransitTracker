@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsAnimationCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.lifecycle.ViewModelProvider;
@@ -154,12 +155,47 @@ public class MainActivity extends AppCompatActivity {
             final Insets barInsets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
             updateFabMargins(inMultiWindow ? 0 : barInsets.bottom, inMultiWindow ? 0 : barInsets.right);
 
-            final boolean barsVisible =
-                    windowInsets.isVisible(WindowInsetsCompat.Type.statusBars())
-                            || windowInsets.isVisible(WindowInsetsCompat.Type.navigationBars());
-            onSystemBarsVisibilityChanged(barsVisible, inMultiWindow);
+            onSystemBarsVisibilityChanged(areSystemBarsVisible(windowInsets), inMultiWindow);
             return WindowInsetsCompat.CONSUMED;
         });
+        ViewCompat.setWindowInsetsAnimationCallback(
+                mRootView,
+                new WindowInsetsAnimationCompat.Callback(
+                        WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE
+                ) {
+                    @NonNull
+                    @Override
+                    public WindowInsetsCompat onProgress(
+                            @NonNull final WindowInsetsCompat insets,
+                            @NonNull final List<WindowInsetsAnimationCompat> runningAnimations
+                    ) {
+                        for (final WindowInsetsAnimationCompat animation : runningAnimations) {
+                            if ((animation.getTypeMask() & WindowInsetsCompat.Type.systemBars()) != 0) {
+                                onSystemBarsVisibilityChanged(
+                                        areSystemBarsVisible(insets),
+                                        isMultiWindow()
+                                );
+                                break;
+                            }
+                        }
+                        return insets;
+                    }
+
+                    @Override
+                    public void onEnd(@NonNull final WindowInsetsAnimationCompat animation) {
+                        if ((animation.getTypeMask() & WindowInsetsCompat.Type.systemBars()) != 0) {
+                            final WindowInsetsCompat rootInsets =
+                                    ViewCompat.getRootWindowInsets(mRootView);
+                            if (rootInsets != null) {
+                                onSystemBarsVisibilityChanged(
+                                        areSystemBarsVisible(rootInsets),
+                                        isMultiWindow()
+                                );
+                            }
+                        }
+                    }
+                }
+        );
         setupLegacySystemUiListener();
         updateSystemBarsVisibility(isMultiWindow());
         if (isMultiWindow()) {
@@ -229,11 +265,21 @@ public class MainActivity extends AppCompatActivity {
             final boolean inMultiWindow = isMultiWindow();
             updateSystemBarsVisibility(inMultiWindow);
             if (!inMultiWindow) {
-                mMainHandler.removeCallbacks(mHideFabRunnable);
-                mMainHandler.removeCallbacks(mLegacyRehideBarsRunnable);
-                mManageStationsFab.hide();
+                final WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(mRootView);
+                if (rootInsets != null && areSystemBarsVisible(rootInsets)) {
+                    onSystemBarsVisibilityChanged(true, false);
+                } else {
+                    mMainHandler.removeCallbacks(mHideFabRunnable);
+                    mMainHandler.removeCallbacks(mLegacyRehideBarsRunnable);
+                    mManageStationsFab.hide();
+                }
             }
         }
+    }
+
+    private static boolean areSystemBarsVisible(@NonNull final WindowInsetsCompat windowInsets) {
+        return windowInsets.isVisible(WindowInsetsCompat.Type.statusBars())
+                || windowInsets.isVisible(WindowInsetsCompat.Type.navigationBars());
     }
 
     private boolean isMultiWindow() {
