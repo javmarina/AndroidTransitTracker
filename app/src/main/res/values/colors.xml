@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="live_indicator_tint">#2E7D32</color>
+    <color name="urgency_soon_accent">#EF6C00</color>
+    <color name="urgency_soon_text">#B45309</color>
+    <color name="urgency_imminent_accent">#C62828</color>
+    <color name="urgency_imminent_text">#B71C1C</color>
 </resources>

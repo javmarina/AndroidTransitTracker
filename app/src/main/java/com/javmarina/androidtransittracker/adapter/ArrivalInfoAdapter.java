@@ -9,12 +9,17 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
 import com.javmarina.androidtransittracker.R;
 import com.javmarina.androidtransittracker.model.ArrivalInfo;
 import com.javmarina.androidtransittracker.util.RouteColorUtils;
@@ -25,8 +30,15 @@ import java.util.List;
 public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdapter.ViewHolder> {
 
     private static final Object PAYLOAD_TIME_UPDATE = new Object();
+    private static final long URGENCY_IMMINENT_MAX_SECONDS = 3L * 60L;
+    private static final long URGENCY_SOON_MAX_SECONDS = 8L * 60L;
+    private static final float URGENCY_IMMINENT_SURFACE_BLEND = 0.12f;
+    private static final float URGENCY_SOON_SURFACE_BLEND = 0.10f;
+    private static final int URGENCY_IMMINENT_STROKE_ALPHA = 96;
+    private static final int URGENCY_SOON_STROKE_ALPHA = 80;
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
+        private final MaterialCardView cardView;
         private final TextView routeTextView;
         private final TextView timeTextView;
         private final TextView nextTimesTextView;
@@ -34,16 +46,48 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
         private final TextView destinationTextView;
         private final ImageView liveImageView;
         private final GradientDrawable routeBadgeBackground;
+        @ColorInt
+        private final int baseCardColor;
+        @ColorInt
+        private final int baseTimeTextColor;
+        @ColorInt
+        private final int soonAccentColor;
+        @ColorInt
+        private final int soonTextColor;
+        @ColorInt
+        private final int imminentAccentColor;
+        @ColorInt
+        private final int imminentTextColor;
+        private final int urgencyStrokeWidthPx;
 
         public ViewHolder(@NonNull final View view) {
             super(view);
             ViewCompat.setScreenReaderFocusable(view, true);
+            cardView = view instanceof MaterialCardView ? (MaterialCardView) view : null;
             routeTextView = view.findViewById(R.id.routeTextView);
             timeTextView = view.findViewById(R.id.timeTextView);
             nextTimesTextView = view.findViewById(R.id.nextTimesTextView);
             stationNameTextView = view.findViewById(R.id.stationNameTextView);
             destinationTextView = view.findViewById(R.id.destinationTextView);
             liveImageView = view.findViewById(R.id.liveImageView);
+
+            final Context context = view.getContext();
+            baseCardColor = MaterialColors.getColor(
+                    view,
+                    com.google.android.material.R.attr.colorSurfaceContainer
+            );
+            baseTimeTextColor = MaterialColors.getColor(
+                    view,
+                    com.google.android.material.R.attr.colorOnSurface
+            );
+            soonAccentColor = ContextCompat.getColor(context, R.color.urgency_soon_accent);
+            soonTextColor = ContextCompat.getColor(context, R.color.urgency_soon_text);
+            imminentAccentColor = ContextCompat.getColor(context, R.color.urgency_imminent_accent);
+            imminentTextColor = ContextCompat.getColor(context, R.color.urgency_imminent_text);
+            urgencyStrokeWidthPx = Math.max(
+                    1,
+                    Math.round(view.getResources().getDisplayMetrics().density)
+            );
 
             routeBadgeBackground = new GradientDrawable();
             routeBadgeBackground.setShape(GradientDrawable.RECTANGLE);
@@ -193,6 +237,7 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
         }
 
         viewHolder.getTimeTextView().setText(rightText);
+        applyUrgencyStyling(viewHolder, remainingTimeInSeconds);
 
         final List<ArrivalInfo.UpcomingTime> nextArrivals = arrivalInfo.getNextArrivals();
         final TextView nextTimesView = viewHolder.getNextTimesTextView();
@@ -271,5 +316,55 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
         }
         final int minutes = (int) remainingMinutes;
         return res.getQuantityString(R.plurals.a11y_minutes, minutes, minutes);
+    }
+
+    private static void applyUrgencyStyling(
+            @NonNull final ArrivalInfoAdapter.ViewHolder viewHolder,
+            final long remainingSeconds
+    ) {
+        final int cardColor;
+        final int timeColor;
+        final int strokeColor;
+        final int strokeWidth;
+
+        if (remainingSeconds <= URGENCY_IMMINENT_MAX_SECONDS) {
+            cardColor = ColorUtils.blendARGB(
+                    viewHolder.baseCardColor,
+                    viewHolder.imminentAccentColor,
+                    URGENCY_IMMINENT_SURFACE_BLEND
+            );
+            timeColor = viewHolder.imminentTextColor;
+            strokeColor = ColorUtils.setAlphaComponent(
+                    viewHolder.imminentAccentColor,
+                    URGENCY_IMMINENT_STROKE_ALPHA
+            );
+            strokeWidth = viewHolder.urgencyStrokeWidthPx;
+        } else if (remainingSeconds <= URGENCY_SOON_MAX_SECONDS) {
+            cardColor = ColorUtils.blendARGB(
+                    viewHolder.baseCardColor,
+                    viewHolder.soonAccentColor,
+                    URGENCY_SOON_SURFACE_BLEND
+            );
+            timeColor = viewHolder.soonTextColor;
+            strokeColor = ColorUtils.setAlphaComponent(
+                    viewHolder.soonAccentColor,
+                    URGENCY_SOON_STROKE_ALPHA
+            );
+            strokeWidth = viewHolder.urgencyStrokeWidthPx;
+        } else {
+            cardColor = viewHolder.baseCardColor;
+            timeColor = viewHolder.baseTimeTextColor;
+            strokeColor = 0;
+            strokeWidth = 0;
+        }
+
+        if (viewHolder.cardView != null) {
+            viewHolder.cardView.setCardBackgroundColor(cardColor);
+            viewHolder.cardView.setStrokeWidth(strokeWidth);
+            if (strokeWidth > 0) {
+                viewHolder.cardView.setStrokeColor(strokeColor);
+            }
+        }
+        viewHolder.getTimeTextView().setTextColor(timeColor);
     }
 }
