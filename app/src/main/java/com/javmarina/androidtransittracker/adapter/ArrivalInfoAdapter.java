@@ -29,6 +29,7 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
     public static class ViewHolder extends RecyclerView.ViewHolder {
         private final TextView routeTextView;
         private final TextView timeTextView;
+        private final TextView nextTimesTextView;
         private final TextView stationNameTextView;
         private final TextView destinationTextView;
         private final ImageView liveImageView;
@@ -39,6 +40,7 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
             ViewCompat.setScreenReaderFocusable(view, true);
             routeTextView = view.findViewById(R.id.routeTextView);
             timeTextView = view.findViewById(R.id.timeTextView);
+            nextTimesTextView = view.findViewById(R.id.nextTimesTextView);
             stationNameTextView = view.findViewById(R.id.stationNameTextView);
             destinationTextView = view.findViewById(R.id.destinationTextView);
             liveImageView = view.findViewById(R.id.liveImageView);
@@ -57,6 +59,10 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
 
         public TextView getTimeTextView() {
             return timeTextView;
+        }
+
+        public TextView getNextTimesTextView() {
+            return nextTimesTextView;
         }
 
         public TextView getStationNameTextView() {
@@ -159,10 +165,9 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
         final Resources res = context.getResources();
         final long currentTimeInSeconds = Instant.now().getEpochSecond();
         final long remainingTimeInSeconds = arrivalInfo.getArrivalTime() - currentTimeInSeconds;
-        final long remainingTimeInMinutes = remainingTimeInSeconds / 60;
 
         final String rightText;
-        final String spokenDescription;
+        String spokenDescription;
         final String routeName = arrivalInfo.getRoute().getDisplayName();
         final String stationName = arrivalInfo.getStation().getName();
         final String destinationName = arrivalInfo.getDestinationName();
@@ -175,33 +180,9 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
                     stationName,
                     destinationName
             );
-        } else if (remainingTimeInSeconds < 60) {
-            rightText = context.getString(R.string.time_less_than_minute);
-            spokenDescription = context.getString(
-                    arrivalInfo.isLive() ? R.string.a11y_arrival_in_live : R.string.a11y_arrival_in,
-                    routeName,
-                    stationName,
-                    destinationName,
-                    context.getString(R.string.a11y_less_than_minute)
-            );
         } else {
-            final String spokenTime;
-            if (remainingTimeInMinutes > 60) {
-                final int hours = (int) (remainingTimeInMinutes / 60);
-                final int minutes = (int) (remainingTimeInMinutes % 60);
-                rightText = context.getString(R.string.time_hours_minutes, hours, minutes);
-                final String hoursSpoken = res.getQuantityString(R.plurals.a11y_hours, hours, hours);
-                if (minutes > 0) {
-                    final String minutesSpoken = res.getQuantityString(R.plurals.a11y_minutes, minutes, minutes);
-                    spokenTime = context.getString(R.string.a11y_hours_and_minutes, hoursSpoken, minutesSpoken);
-                } else {
-                    spokenTime = hoursSpoken;
-                }
-            } else {
-                final int minutes = (int) remainingTimeInMinutes;
-                rightText = context.getString(R.string.time_minutes, minutes);
-                spokenTime = res.getQuantityString(R.plurals.a11y_minutes, minutes, minutes);
-            }
+            rightText = formatShortRemainingTime(context, remainingTimeInSeconds);
+            final String spokenTime = formatSpokenRemainingTime(context, res, remainingTimeInSeconds);
             spokenDescription = context.getString(
                     arrivalInfo.isLive() ? R.string.a11y_arrival_in_live : R.string.a11y_arrival_in,
                     routeName,
@@ -212,6 +193,83 @@ public class ArrivalInfoAdapter extends ListAdapter<ArrivalInfo, ArrivalInfoAdap
         }
 
         viewHolder.getTimeTextView().setText(rightText);
+
+        final List<ArrivalInfo.UpcomingTime> nextArrivals = arrivalInfo.getNextArrivals();
+        final TextView nextTimesView = viewHolder.getNextTimesTextView();
+        if (nextArrivals.isEmpty()) {
+            nextTimesView.setVisibility(View.GONE);
+            nextTimesView.setText("");
+        } else {
+            final String separator = context.getString(R.string.next_arrivals_separator);
+            final StringBuilder visualBuilder = new StringBuilder();
+            final StringBuilder spokenBuilder = new StringBuilder();
+            for (final ArrivalInfo.UpcomingTime next : nextArrivals) {
+                final long nextRemainingSeconds = next.getArrivalTime() - currentTimeInSeconds;
+                if (nextRemainingSeconds <= 0) {
+                    continue;
+                }
+                if (visualBuilder.length() > 0) {
+                    visualBuilder.append(separator);
+                    spokenBuilder.append(", ");
+                }
+                visualBuilder.append(formatShortRemainingTime(context, nextRemainingSeconds));
+                spokenBuilder.append(formatSpokenRemainingTime(context, res, nextRemainingSeconds));
+            }
+            if (visualBuilder.length() > 0) {
+                nextTimesView.setText(visualBuilder.toString());
+                nextTimesView.setVisibility(View.VISIBLE);
+                spokenDescription = context.getString(
+                        R.string.a11y_next_arrivals,
+                        spokenDescription,
+                        spokenBuilder.toString()
+                );
+            } else {
+                nextTimesView.setVisibility(View.GONE);
+                nextTimesView.setText("");
+            }
+        }
+
         viewHolder.itemView.setContentDescription(spokenDescription);
+    }
+
+    @NonNull
+    private static String formatShortRemainingTime(
+            @NonNull final Context context,
+            final long remainingSeconds
+    ) {
+        if (remainingSeconds < 60) {
+            return context.getString(R.string.time_less_than_minute);
+        }
+        final long remainingMinutes = remainingSeconds / 60;
+        if (remainingMinutes > 60) {
+            final int hours = (int) (remainingMinutes / 60);
+            final int minutes = (int) (remainingMinutes % 60);
+            return context.getString(R.string.time_hours_minutes, hours, minutes);
+        }
+        return context.getString(R.string.time_minutes, (int) remainingMinutes);
+    }
+
+    @NonNull
+    private static String formatSpokenRemainingTime(
+            @NonNull final Context context,
+            @NonNull final Resources res,
+            final long remainingSeconds
+    ) {
+        if (remainingSeconds < 60) {
+            return context.getString(R.string.a11y_less_than_minute);
+        }
+        final long remainingMinutes = remainingSeconds / 60;
+        if (remainingMinutes > 60) {
+            final int hours = (int) (remainingMinutes / 60);
+            final int minutes = (int) (remainingMinutes % 60);
+            final String hoursSpoken = res.getQuantityString(R.plurals.a11y_hours, hours, hours);
+            if (minutes > 0) {
+                final String minutesSpoken = res.getQuantityString(R.plurals.a11y_minutes, minutes, minutes);
+                return context.getString(R.string.a11y_hours_and_minutes, hoursSpoken, minutesSpoken);
+            }
+            return hoursSpoken;
+        }
+        final int minutes = (int) remainingMinutes;
+        return res.getQuantityString(R.plurals.a11y_minutes, minutes, minutes);
     }
 }

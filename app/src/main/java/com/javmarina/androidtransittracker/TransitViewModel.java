@@ -36,7 +36,6 @@ import com.javmarina.gtfs.model.Stop;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -57,6 +56,7 @@ public class TransitViewModel extends AndroidViewModel {
     private static final String TAG = "TransitViewModel";
     private static final long NETWORK_REFRESH_SECONDS = 60L;
     private static final long NETWORK_REFRESH_MS = NETWORK_REFRESH_SECONDS * 1000L;
+    private static final int MAX_ARRIVALS_PER_FILTER = 3;
 
     public interface StatusCallback {
         void onStatus(@NonNull String title, @Nullable String detail);
@@ -443,9 +443,20 @@ public class TransitViewModel extends AndroidViewModel {
             return;
         }
         final long nowSeconds = Instant.now().getEpochSecond();
-        final List<ArrivalInfo> filtered = new ArrayList<>(current.getArrivals());
-        final boolean changed = filtered.removeIf(info -> info.getArrivalTime() < nowSeconds);
+        final List<ArrivalInfo> currentList = current.getArrivals();
+        final List<ArrivalInfo> filtered = new ArrayList<>(currentList.size());
+        boolean changed = false;
+        for (final ArrivalInfo info : currentList) {
+            final ArrivalInfo pruned = info.pruneExpired(nowSeconds);
+            if (pruned != info) {
+                changed = true;
+            }
+            if (pruned != null) {
+                filtered.add(pruned);
+            }
+        }
         if (changed) {
+            filtered.sort(Comparator.comparingLong(ArrivalInfo::getArrivalTime));
             mUiState.setValue(new UiState(
                     filtered,
                     current.isLoading(),
@@ -549,7 +560,7 @@ public class TransitViewModel extends AndroidViewModel {
                 : Collections.emptyList();
         postLoadingStatus(existing, app.getString(R.string.loading_arrivals), null);
 
-        final Collection<ArrivalInfo> arrivals = new ArrayList<>();
+        final Map<String, List<Arrival>> arrivalsByKey = new LinkedHashMap<>();
         final long nowSeconds = Instant.now().getEpochSecond();
         boolean hadError = false;
         boolean metadataEnriched = false;
@@ -645,7 +656,7 @@ public class TransitViewModel extends AndroidViewModel {
                 final ArrivalQuery query = ArrivalQuery.builder(resolvedStop.getStopId())
                         .routeId(resolvedRoute.getRouteId())
                         .destinationStopId(resolvedDest.getStopId())
-                        .limit(1)
+                        .limit(MAX_ARRIVALS_PER_FILTER)
                         .build();
 
                 final List<Arrival> upcoming = gtfsFeed.getUpcomingArrivals(
@@ -654,7 +665,13 @@ public class TransitViewModel extends AndroidViewModel {
                         realtimeSnapshot
                 );
                 for (final Arrival arrival : upcoming) {
-                    arrivals.add(ArrivalInfo.fromArrival(arrival));
+                    final String destKey = arrival.getDestination() != null
+                            ? arrival.getDestination().getStopId()
+                            : arrival.getDestinationDisplayName();
+                    final String key = arrival.getRoute().getRouteId() + '_'
+                            + arrival.getStop().getStopId() + '_'
+                            + destKey;
+                    arrivalsByKey.computeIfAbsent(key, k -> new ArrayList<>()).add(arrival);
                 }
             }
         }
@@ -664,23 +681,35 @@ public class TransitViewModel extends AndroidViewModel {
         }
 
         final long currentSeconds = Instant.now().getEpochSecond();
-        final ArrayList<ArrivalInfo> data = new ArrayList<>(arrivals.size());
-        if (!arrivals.isEmpty()) {
-            final Collection<ArrivalInfo> uniqueArrivals = new ArrayList<>(
-                    arrivals.stream()
-                            .filter(arrival -> arrival.getArrivalTime() >= currentSeconds)
-                            .collect(Collectors.toMap(
-                                    arrival -> arrival.getRoute().getRouteId() + '_'
-                                            + arrival.getStation().getStopId() + '_'
-                                            + arrival.getDestinationKey(),
-                                    arrival -> arrival,
-                                    (a1, a2) -> a1.getArrivalTime() < a2.getArrivalTime() ? a1 : a2
-                            )).values()
-            );
-            data.addAll(uniqueArrivals);
-            data.trimToSize();
-            data.sort(Comparator.comparingLong(ArrivalInfo::getArrivalTime));
+        final ArrayList<ArrivalInfo> data = new ArrayList<>(arrivalsByKey.size());
+        for (final List<Arrival> group : arrivalsByKey.values()) {
+            final List<Arrival> valid = new ArrayList<>(group.size());
+            for (final Arrival arrival : group) {
+                if (arrival.getArrivalTimeEpochSeconds() >= currentSeconds) {
+                    valid.add(arrival);
+                }
+            }
+            if (valid.isEmpty()) {
+                continue;
+            }
+            valid.sort(Comparator.comparingLong(Arrival::getArrivalTimeEpochSeconds));
+            final List<Arrival> deduped = new ArrayList<>(Math.min(valid.size(), MAX_ARRIVALS_PER_FILTER));
+            long lastTimestamp = Long.MIN_VALUE;
+            for (final Arrival arrival : valid) {
+                if (arrival.getArrivalTimeEpochSeconds() != lastTimestamp) {
+                    deduped.add(arrival);
+                    lastTimestamp = arrival.getArrivalTimeEpochSeconds();
+                    if (deduped.size() >= MAX_ARRIVALS_PER_FILTER) {
+                        break;
+                    }
+                }
+            }
+            if (!deduped.isEmpty()) {
+                data.add(ArrivalInfo.fromArrivals(deduped));
+            }
         }
+        data.trimToSize();
+        data.sort(Comparator.comparingLong(ArrivalInfo::getArrivalTime));
 
         mLastRefreshElapsedMs = SystemClock.elapsedRealtime();
         mLastRefreshHadError = hadError;

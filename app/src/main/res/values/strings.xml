@@ -26,6 +26,7 @@
     <string name="time_hours_minutes">%1$dh %2$dmin</string>
     <string name="time_minutes">%1$dmin</string>
     <string name="time_less_than_minute">&lt;1min</string>
+    <string name="next_arrivals_separator"> · </string>
     <string name="description_live">Live update</string>
     <string name="direction_station">→ %1$s</string>
 
@@ -75,4 +76,5 @@
     <string name="a11y_arrival_in_live">Line %1$s at %2$s towards %3$s, arriving in %4$s, live update</string>
     <string name="a11y_arrival_departed">Line %1$s at %2$s towards %3$s, has departed</string>
     <string name="a11y_arrival_departed_live">Line %1$s at %2$s towards %3$s, has departed, live update</string>
+    <string name="a11y_next_arrivals">%1$s. Next in %2$s</string>
 </resources>

@@ -75,12 +75,35 @@
             app:layout_goneMarginStart="@dimen/item_content_spacing"
             tools:text="4min" />
 
+        <TextView
+            android:id="@+id/nextTimesTextView"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/item_content_spacing"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/spacemono_regular"
+            android:gravity="end"
+            android:importantForAccessibility="no"
+            android:maxLines="1"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textIsSelectable="false"
+            android:textSize="@dimen/next_time_text_size"
+            android:visibility="gone"
+            app:layout_constrainedWidth="true"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintHorizontal_bias="1"
+            app:layout_constraintStart_toEndOf="@id/routeTextView"
+            app:layout_constraintTop_toBottomOf="@id/timeTextView"
+            tools:text="12min · 21min"
+            tools:visibility="visible" />
+
         <androidx.constraintlayout.widget.Barrier
             android:id="@+id/topRowBarrier"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:barrierDirection="bottom"
-            app:constraint_referenced_ids="routeTextView,liveImageView,timeTextView" />
+            app:constraint_referenced_ids="routeTextView,liveImageView,timeTextView,nextTimesTextView" />
 
         <LinearLayout
             android:id="@+id/detailsLayout"
