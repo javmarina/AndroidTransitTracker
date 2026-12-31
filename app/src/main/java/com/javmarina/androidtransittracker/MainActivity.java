@@ -41,7 +41,11 @@ import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final long UI_TICK_INTERVAL_MS = 15_000L;
+    private static final long UI_TICK_IMMINENT_MS = 5_000L;
+    private static final long UI_TICK_NORMAL_MS = 15_000L;
+    private static final long UI_TICK_IDLE_MS = 30_000L;
+    private static final long UI_TICK_IMMINENT_WINDOW_SECONDS = 2L * 60L;
+    private static final long UI_TICK_NORMAL_WINDOW_SECONDS = 60L * 60L;
     private static final long FAB_HIDE_AFTER_BARS_MS = 1_500L;
     private static final long LEGACY_BARS_AUTO_HIDE_MS = 4_000L;
 
@@ -89,7 +93,7 @@ public class MainActivity extends AppCompatActivity {
             mViewModel.pruneExpiredArrivals();
             mAdapter.refreshRemainingTimes();
             updateStatusFooter();
-            mMainHandler.postDelayed(this, UI_TICK_INTERVAL_MS);
+            mMainHandler.postDelayed(this, computeUiTickIntervalMs());
         }
     };
 
@@ -187,7 +191,7 @@ public class MainActivity extends AppCompatActivity {
         mViewModel.startUpdates();
         updateStatusFooter();
         mMainHandler.removeCallbacks(mUiTickRunnable);
-        mMainHandler.postDelayed(mUiTickRunnable, UI_TICK_INTERVAL_MS);
+        mMainHandler.postDelayed(mUiTickRunnable, computeUiTickIntervalMs());
     }
 
     @Override
@@ -320,6 +324,8 @@ public class MainActivity extends AppCompatActivity {
     private void renderUiState(@NonNull final TransitViewModel.UiState state) {
         mLastUiState = state;
         updateStatusFooter();
+        mMainHandler.removeCallbacks(mUiTickRunnable);
+        mMainHandler.postDelayed(mUiTickRunnable, computeUiTickIntervalMs());
         final List<ArrivalInfo> arrivals = state.getArrivals();
         mAdapter.submitList(arrivals, mAdapter::refreshRemainingTimes);
         if (arrivals.isEmpty()) {
@@ -417,5 +423,27 @@ public class MainActivity extends AppCompatActivity {
         }
         final int hours = (int) (minutes / 60L);
         return getString(R.string.time_ago_hours, hours);
+    }
+
+    private long computeUiTickIntervalMs() {
+        final TransitViewModel.UiState state = mLastUiState;
+        if (state == null || state.getArrivals().isEmpty()) {
+            return UI_TICK_IDLE_MS;
+        }
+        final long nowSeconds = Instant.now().getEpochSecond();
+        long soonestRemaining = Long.MAX_VALUE;
+        for (final ArrivalInfo arrival : state.getArrivals()) {
+            final long remaining = arrival.getArrivalTime() - nowSeconds;
+            if (remaining < soonestRemaining) {
+                soonestRemaining = remaining;
+            }
+        }
+        if (soonestRemaining <= UI_TICK_IMMINENT_WINDOW_SECONDS) {
+            return UI_TICK_IMMINENT_MS;
+        }
+        if (soonestRemaining <= UI_TICK_NORMAL_WINDOW_SECONDS) {
+            return UI_TICK_NORMAL_MS;
+        }
+        return UI_TICK_IDLE_MS;
     }
 }

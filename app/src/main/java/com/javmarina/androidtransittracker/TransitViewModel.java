@@ -61,8 +61,15 @@ import java.util.stream.Collectors;
 public class TransitViewModel extends AndroidViewModel {
 
     private static final String TAG = "TransitViewModel";
-    private static final long NETWORK_REFRESH_SECONDS = 60L;
-    private static final long NETWORK_REFRESH_MS = NETWORK_REFRESH_SECONDS * 1000L;
+    private static final long REALTIME_IMMINENT_REFRESH_MS = 30_000L;
+    private static final long REALTIME_MODERATE_REFRESH_MS = 60_000L;
+    private static final long IDLE_REFRESH_MS = 5L * 60_000L;
+    private static final long STATIC_MIN_REFRESH_MS = 60_000L;
+    private static final long STATIC_MAX_REFRESH_MS = 10L * 60_000L;
+    private static final long ERROR_BACKOFF_BASE_MS = 30_000L;
+    private static final long ERROR_BACKOFF_MAX_MS = 5L * 60_000L;
+    private static final long IMMINENT_ARRIVAL_WINDOW_SECONDS = 15L * 60L;
+    private static final long MODERATE_ARRIVAL_WINDOW_SECONDS = 60L * 60L;
     private static final int MAX_ARRIVALS_PER_FILTER = 3;
 
     public interface StatusCallback {
@@ -184,12 +191,15 @@ public class TransitViewModel extends AndroidViewModel {
     private final ExecutorService mPickerExecutor = Executors.newSingleThreadExecutor();
     @Nullable
     private ScheduledFuture<?> mNetworkFuture;
+    private long mScheduleGeneration = 0L;
     private final AtomicBoolean mIsActive = new AtomicBoolean(false);
     private volatile long mLastRefreshElapsedMs = 0L;
+    private volatile long mNextRefreshIntervalMs = REALTIME_MODERATE_REFRESH_MS;
     private volatile long mLastUpdatedEpochSeconds = 0L;
     private volatile boolean mLastRefreshHadError = false;
     private volatile boolean mHasExpiredFeed = false;
     private volatile boolean mIsOffline = false;
+    private int mConsecutiveErrors = 0;
 
     @Nullable
     private final ConnectivityManager mConnectivityManager;
@@ -522,14 +532,15 @@ public class TransitViewModel extends AndroidViewModel {
         registerNetworkCallback();
 
         final long nowElapsed = SystemClock.elapsedRealtime();
+        final long currentIntervalMs = mNextRefreshIntervalMs;
         final long elapsedSinceLast = mLastRefreshElapsedMs == 0L
-                ? NETWORK_REFRESH_MS
+                ? currentIntervalMs
                 : nowElapsed - mLastRefreshElapsedMs;
-        final long initialDelayMs = (mLastRefreshHadError || elapsedSinceLast >= NETWORK_REFRESH_MS)
+        final long initialDelayMs = (mLastRefreshHadError || elapsedSinceLast >= currentIntervalMs)
                 ? 0L
-                : NETWORK_REFRESH_MS - elapsedSinceLast;
+                : currentIntervalMs - elapsedSinceLast;
 
-        schedulePolling(initialDelayMs);
+        scheduleRefreshIn(initialDelayMs);
     }
 
     public void stopUpdates() {
@@ -549,6 +560,7 @@ public class TransitViewModel extends AndroidViewModel {
         final List<ArrivalInfo> currentList = current.getArrivals();
         final List<ArrivalInfo> filtered = new ArrayList<>(currentList.size());
         boolean changed = false;
+        boolean droppedCard = false;
         for (final ArrivalInfo info : currentList) {
             final ArrivalInfo pruned = info.pruneExpired(nowSeconds);
             if (pruned != info) {
@@ -556,6 +568,8 @@ public class TransitViewModel extends AndroidViewModel {
             }
             if (pruned != null) {
                 filtered.add(pruned);
+            } else {
+                droppedCard = true;
             }
         }
         if (changed) {
@@ -571,6 +585,9 @@ public class TransitViewModel extends AndroidViewModel {
                     mLastRefreshHadError,
                     mHasExpiredFeed
             ));
+            if (droppedCard) {
+                triggerImmediateRefresh();
+            }
         }
     }
 
@@ -608,20 +625,37 @@ public class TransitViewModel extends AndroidViewModel {
         ));
     }
 
-    private synchronized void schedulePolling(final long initialDelayMs) {
+    private synchronized void scheduleRefreshIn(final long delayMs) {
         cancelPolling();
-        if (mNetworkExecutor.isShutdown()) {
+        if (mNetworkExecutor.isShutdown() || !mIsActive.get() || delayMs < 0L) {
             return;
         }
-        mNetworkFuture = mNetworkExecutor.scheduleWithFixedDelay(
-                this::safeRefreshArrivals,
-                initialDelayMs,
-                NETWORK_REFRESH_MS,
+        final long generation = ++mScheduleGeneration;
+        mNetworkFuture = mNetworkExecutor.schedule(
+                () -> runScheduledRefresh(generation),
+                delayMs,
+                TimeUnit.MILLISECONDS
+        );
+    }
+
+    private synchronized void scheduleNextIfCurrent(final long generation, final long nextDelayMs) {
+        if (generation != mScheduleGeneration || mNetworkExecutor.isShutdown() || !mIsActive.get()) {
+            return;
+        }
+        if (nextDelayMs < 0L) {
+            mNetworkFuture = null;
+            return;
+        }
+        mNextRefreshIntervalMs = nextDelayMs;
+        mNetworkFuture = mNetworkExecutor.schedule(
+                () -> runScheduledRefresh(generation),
+                nextDelayMs,
                 TimeUnit.MILLISECONDS
         );
     }
 
     private synchronized void cancelPolling() {
+        ++mScheduleGeneration;
         if (mNetworkFuture != null) {
             mNetworkFuture.cancel(false);
             mNetworkFuture = null;
@@ -630,8 +664,13 @@ public class TransitViewModel extends AndroidViewModel {
 
     private void triggerImmediateRefresh() {
         if (mIsActive.get()) {
-            schedulePolling(0L);
+            scheduleRefreshIn(0L);
         }
+    }
+
+    private void runScheduledRefresh(final long generation) {
+        final long nextDelayMs = safeRefreshArrivals();
+        scheduleNextIfCurrent(generation, nextDelayMs);
     }
 
     private void registerNetworkCallback() {
@@ -681,9 +720,9 @@ public class TransitViewModel extends AndroidViewModel {
         ));
     }
 
-    private void safeRefreshArrivals() {
+    private long safeRefreshArrivals() {
         try {
-            refreshArrivals();
+            return refreshArrivals();
         } catch (final RuntimeException e) {
             Log.e(TAG, "Unexpected error refreshing arrivals", e);
             mLastRefreshElapsedMs = SystemClock.elapsedRealtime();
@@ -706,10 +745,17 @@ public class TransitViewModel extends AndroidViewModel {
                     true,
                     mHasExpiredFeed
             ));
+            return computeNextRefreshDelayMs(
+                    hasFilters,
+                    true,
+                    true,
+                    existing,
+                    Instant.now().getEpochSecond()
+            );
         }
     }
 
-    private void refreshArrivals() {
+    private long refreshArrivals() {
         final List<Filter> activeFilters;
         synchronized (mFilters) {
             activeFilters = new ArrayList<>(mFilters);
@@ -722,6 +768,7 @@ public class TransitViewModel extends AndroidViewModel {
             mLastUpdatedEpochSeconds = 0L;
             mLastRefreshHadError = false;
             mHasExpiredFeed = false;
+            mConsecutiveErrors = 0;
             mUiState.postValue(new UiState(
                     Collections.emptyList(),
                     false,
@@ -733,7 +780,7 @@ public class TransitViewModel extends AndroidViewModel {
                     false,
                     false
             ));
-            return;
+            return -1L;
         }
 
         final Application app = getApplication();
@@ -747,6 +794,7 @@ public class TransitViewModel extends AndroidViewModel {
         final long nowSeconds = Instant.now().getEpochSecond();
         boolean hadError = false;
         boolean hasExpiredFeed = false;
+        boolean hasRealtimeSystem = false;
         boolean metadataEnriched = false;
         final List<Filter> updatedFilters = new ArrayList<>(activeFilters);
 
@@ -799,6 +847,7 @@ public class TransitViewModel extends AndroidViewModel {
 
             RealtimeSnapshot realtimeSnapshot = null;
             if (!TextUtils.isEmpty(transitSystem.getRealtimeUrl())) {
+                hasRealtimeSystem = true;
                 postLoadingStatus(
                         existing,
                         app.getString(R.string.loading_fetching_realtime, transitSystem.getName()),
@@ -921,6 +970,56 @@ public class TransitViewModel extends AndroidViewModel {
                 stillHasFilters && hasExpiredFeed
         ));
         scheduleUnusedFeedsCleanup();
+        return computeNextRefreshDelayMs(
+                stillHasFilters,
+                hasRealtimeSystem,
+                hadError,
+                data,
+                currentSeconds
+        );
+    }
+
+    private long computeNextRefreshDelayMs(
+            final boolean hasFilters,
+            final boolean hasRealtimeSystem,
+            final boolean hadError,
+            @NonNull final List<ArrivalInfo> arrivals,
+            final long nowSeconds
+    ) {
+        if (!hasFilters) {
+            mConsecutiveErrors = 0;
+            return -1L;
+        }
+        if (hadError) {
+            mConsecutiveErrors = Math.min(mConsecutiveErrors + 1, 5);
+            final long backoffMs = ERROR_BACKOFF_BASE_MS << (mConsecutiveErrors - 1);
+            return Math.min(ERROR_BACKOFF_MAX_MS, backoffMs);
+        }
+        mConsecutiveErrors = 0;
+
+        long soonestRemainingSeconds = Long.MAX_VALUE;
+        for (final ArrivalInfo arrival : arrivals) {
+            final long remaining = Math.max(0L, arrival.getArrivalTime() - nowSeconds);
+            if (remaining < soonestRemainingSeconds) {
+                soonestRemainingSeconds = remaining;
+            }
+        }
+
+        if (hasRealtimeSystem) {
+            if (soonestRemainingSeconds <= IMMINENT_ARRIVAL_WINDOW_SECONDS) {
+                return REALTIME_IMMINENT_REFRESH_MS;
+            }
+            if (soonestRemainingSeconds <= MODERATE_ARRIVAL_WINDOW_SECONDS) {
+                return REALTIME_MODERATE_REFRESH_MS;
+            }
+            return IDLE_REFRESH_MS;
+        }
+
+        if (arrivals.isEmpty()) {
+            return IDLE_REFRESH_MS;
+        }
+        final long msUntilSoonestExpires = (soonestRemainingSeconds + 2L) * 1000L;
+        return Math.max(STATIC_MIN_REFRESH_MS, Math.min(STATIC_MAX_REFRESH_MS, msUntilSoonestExpires));
     }
 
     private static boolean isFeedExpired(@NonNull final GtfsFeed feed) {
