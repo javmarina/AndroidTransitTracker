@@ -11,7 +11,6 @@
       "id": "TMB",
       "name": "TMB",
       "city": "Barcelona",
-      "assetPath": "tmb_gtfs.zip",
       "staticUrl": "https://api.tmb.cat/v1/static/datasets/gtfs.zip?app_id=${TMB_APP_ID}&app_key=${TMB_APP_KEY}"
     },
     {

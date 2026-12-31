@@ -13,8 +13,6 @@ public class TransitSystem {
     @NonNull
     private final String city;
     @NonNull
-    private final String assetPath;
-    @NonNull
     private final String staticUrl;
     @NonNull
     private final String realtimeUrl;
@@ -22,25 +20,13 @@ public class TransitSystem {
     public TransitSystem(
             @NonNull final String name,
             @NonNull final String id,
-            @NonNull final String assetPath,
-            @NonNull final String staticUrl,
-            @NonNull final String realtimeUrl
-    ) {
-        this(name, id, "", assetPath, staticUrl, realtimeUrl);
-    }
-
-    public TransitSystem(
-            @NonNull final String name,
-            @NonNull final String id,
             @NonNull final String city,
-            @NonNull final String assetPath,
             @NonNull final String staticUrl,
             @NonNull final String realtimeUrl
     ) {
         this.name = name;
         this.id = id;
         this.city = city;
-        this.assetPath = assetPath;
         this.staticUrl = staticUrl;
         this.realtimeUrl = realtimeUrl;
     }
@@ -61,11 +47,6 @@ public class TransitSystem {
     }
 
     @NonNull
-    public String getAssetPath() {
-        return assetPath;
-    }
-
-    @NonNull
     public String getStaticUrl() {
         return staticUrl;
     }
@@ -83,13 +64,12 @@ public class TransitSystem {
         return id.equals(that.id)
                 && name.equals(that.name)
                 && city.equals(that.city)
-                && assetPath.equals(that.assetPath)
                 && staticUrl.equals(that.staticUrl)
                 && realtimeUrl.equals(that.realtimeUrl);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, name, city, assetPath, staticUrl, realtimeUrl);
+        return Objects.hash(id, name, city, staticUrl, realtimeUrl);
     }
 }

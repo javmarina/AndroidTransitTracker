@@ -60,51 +60,6 @@ internal class GtfsZipImporter(
         }
     }
 
-    /**
-     * Imports a GTFS zip from a repeatable [InputStream] supplier (e.g. `context.assets.open(name)`),
-     * avoiding copying the zip to disk:
-     * - Pass 1 scans small tables (`agency`, `feed_info`, `routes`, `stops`, `calendar`,
-     *   `calendar_dates`, `trips`, `frequencies`) while skipping `stop_times.txt` and `shapes.txt`.
-     * - Pass 2 streams `stop_times.txt` only.
-     */
-    @Throws(IOException::class)
-    fun importFromStreamSupplier(
-        streamSupplier: () -> InputStream,
-        targetDbFile: File,
-        feedId: String,
-        fingerprint: String,
-        progressListener: ImportProgressListener? = null
-    ) {
-        // Because zip entry order is arbitrary (e.g. trips.txt may appear before routes.txt),
-        // buffer only the small metadata/reference tables or order cleanly via two zip passes:
-        // Pass 1a: routes, stops, agency, feed_info, calendar, calendar_dates
-        // Pass 1b: trips, frequencies (requires route_pk / trip_pk)
-        // Wait — to avoid 3 passes over the zip, we write a tiny temp file only if needed OR
-        // keep trips/routes in order cleanly. Actually, even simpler and faster:
-        // Copy zip once to a temp file ONLY if not already a file? Wait: 7.4 MB copy takes ~15 ms
-        // on flash storage vs re-decompressing zip streams multiple times, AND guarantees
-        // arbitrary entry ordering (like TBX.zip where stop_times precedes stops/trips)!
-        // Wait: let's check — in Pass 1 over ZipInputStream, skipping stop_times.txt doesn't even
-        // decompress it; ONLY the small entries (~6 MB total across TMB) are read!
-        // Let's handle Pass 1 cleanly by caching raw bytes ONLY for trips.txt & frequencies.txt if
-        // they happen to appear before routes.txt! Usually routes.txt is tiny (12 KB).
-        // Even simpler and guaranteed low-RAM for arbitrarily huge zips: spill to a temp zip file
-        // in targetDbFile.parentFile, import via ZipFile (random access), and delete temp zip in finally.
-        val parentDir = targetDbFile.parentFile ?: File(".")
-        if (!parentDir.exists()) parentDir.mkdirs()
-        val tempZip = File(parentDir, "${targetDbFile.name}.zip.tmp")
-        try {
-            streamSupplier().use { input ->
-                tempZip.outputStream().use { output ->
-                    input.copyTo(output, bufferSize = 64 * 1024)
-                }
-            }
-            importFromFile(tempZip, targetDbFile, feedId, fingerprint, progressListener)
-        } finally {
-            tempZip.delete()
-        }
-    }
-
     private fun importInternal(
         targetDbFile: File,
         feedId: String,

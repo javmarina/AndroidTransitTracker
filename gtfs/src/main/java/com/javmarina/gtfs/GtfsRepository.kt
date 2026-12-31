@@ -47,31 +47,6 @@ class GtfsRepository internal constructor(
     )
 
     /**
-     * Opens a GTFS feed backed by a zip file in Android's `assets/` folder.
-     * Re-imports automatically if the asset zip content has changed since the last import.
-     */
-    @JvmOverloads
-    @Throws(IOException::class)
-    fun openFromAsset(
-        context: Context,
-        feedId: String,
-        assetPath: String,
-        progressListener: ImportProgressListener? = null
-    ): GtfsFeed {
-        val appContext = context.applicationContext
-        val fingerprint = appContext.assets.open(assetPath).use { computeSha256(it) }
-        return openOrImport(feedId, fingerprint) { dbFile ->
-            importer.importFromStreamSupplier(
-                streamSupplier = { appContext.assets.open(assetPath) },
-                targetDbFile = dbFile,
-                feedId = feedId,
-                fingerprint = fingerprint,
-                progressListener = progressListener
-            )
-        }
-    }
-
-    /**
      * Opens a GTFS feed backed by a local zip [File] (e.g. a downloaded feed).
      * Re-imports automatically when [fingerprint] (defaulting to file length + lastModified) changes.
      */

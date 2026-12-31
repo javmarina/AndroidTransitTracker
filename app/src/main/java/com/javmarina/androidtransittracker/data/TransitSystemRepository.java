@@ -36,7 +36,6 @@ public final class TransitSystemRepository {
     private static final String FIELD_ID = "id";
     private static final String FIELD_NAME = "name";
     private static final String FIELD_CITY = "city";
-    private static final String FIELD_ASSET_PATH = "assetPath";
     private static final String FIELD_STATIC_URL = "staticUrl";
     private static final String FIELD_REALTIME_URL = "realtimeUrl";
 
@@ -138,11 +137,10 @@ public final class TransitSystemRepository {
                 continue;
             }
             final String city = obj.optString(FIELD_CITY, "").trim();
-            final String assetPath = obj.optString(FIELD_ASSET_PATH, "").trim();
             final String staticUrl = resolveUrl(obj.optString(FIELD_STATIC_URL, "").trim(), placeholders);
             final String realtimeUrl = resolveUrl(obj.optString(FIELD_REALTIME_URL, "").trim(), placeholders);
 
-            systems.add(new TransitSystem(name, id, city, assetPath, staticUrl, realtimeUrl));
+            systems.add(new TransitSystem(name, id, city, staticUrl, realtimeUrl));
         }
 
         return systems;

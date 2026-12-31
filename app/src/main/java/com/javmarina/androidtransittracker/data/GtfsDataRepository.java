@@ -191,19 +191,6 @@ public final class GtfsDataRepository {
             }
         }
 
-        if (!TextUtils.isEmpty(transitSystem.getAssetPath())) {
-            try {
-                return repository.openFromAsset(
-                        appContext,
-                        feedId,
-                        transitSystem.getAssetPath(),
-                        importListener
-                );
-            } catch (final Exception e) {
-                Log.e(TAG, "Failed to open bundled GTFS feed for " + feedId, e);
-            }
-        }
-
         return null;
     }
 
